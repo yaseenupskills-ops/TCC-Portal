@@ -1,0 +1,14 @@
+# environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# dependencies and builds
+node_modules/
+.next/
+dist/
+build/
+
+# misc
+.DS_Store
+*.log
