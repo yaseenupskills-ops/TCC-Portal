@@ -8,26 +8,36 @@ import { ConfigBanner } from "@/components/ConfigBanner";
 import { formatAuthError } from "@/lib/auth-errors";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
-const BASE_NAV_LINKS = [
+interface NavItem {
+  href: string;
+  label: string;
+  matchPrefix?: boolean;
+}
+
+const BASE_NAV_LINKS: readonly NavItem[] = [
   { href: "/profile", label: "Profile" },
   { href: "/upload", label: "Upload" },
   { href: "/uploads", label: "My uploads" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/attendance", label: "Attendance" },
-] as const;
+  { href: "/tasks", label: "Tasks", matchPrefix: false },
+];
 
-const LEAD_NAV_LINKS = [{ href: "/sessions", label: "Sessions" }] as const;
+const LEAD_NAV_LINKS: readonly NavItem[] = [
+  { href: "/sessions", label: "Sessions", matchPrefix: true },
+  { href: "/tasks/manage", label: "Manage tasks", matchPrefix: true },
+];
 
 interface AppShellProps {
   children: ReactNode;
-  maxWidth?: "md" | "2xl";
+  maxWidth?: "md" | "2xl" | "4xl";
   disableLogout?: boolean;
   isLead?: boolean;
 }
 
 export function AppShell({
   children,
-  maxWidth = "2xl",
+  maxWidth = "4xl",
   disableLogout = false,
   isLead = false,
 }: AppShellProps) {
@@ -58,7 +68,12 @@ export function AppShell({
     }
   }
 
-  const widthClass = maxWidth === "md" ? "max-w-md" : "max-w-2xl";
+  const widthClass =
+    maxWidth === "md"
+      ? "max-w-md"
+      : maxWidth === "2xl"
+        ? "max-w-4xl"
+        : "max-w-4xl";
 
   return (
     <div className="min-h-dvh flex-1 px-4 py-5 sm:py-8">
@@ -88,27 +103,28 @@ export function AppShell({
             aria-label="Primary navigation"
             className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5"
           >
-            {(isLead ? [...BASE_NAV_LINKS, ...LEAD_NAV_LINKS] : BASE_NAV_LINKS).map(
-              (item) => {
-                const active =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
-                      active
-                        ? "border border-gold/40 bg-vermilion/25 text-gold"
-                        : "border border-transparent text-stone-muted hover:bg-stone-surface hover:text-stone-text"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              },
-            )}
+            {(isLead
+              ? [...BASE_NAV_LINKS, ...LEAD_NAV_LINKS]
+              : BASE_NAV_LINKS
+            ).map((item) => {
+              const active = item.matchPrefix
+                ? pathname === item.href || pathname.startsWith(`${item.href}/`)
+                : pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
+                    active
+                      ? "border border-gold/40 bg-vermilion/25 text-gold"
+                      : "border border-transparent text-stone-muted hover:bg-stone-surface hover:text-stone-text"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {logoutError && (
