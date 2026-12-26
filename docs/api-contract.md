@@ -138,6 +138,9 @@ const { data, error } = await supabase
 - Error cases:
   - `23505` unique_violation on `uploads_no_duplicate_file` (same `member_id`
     + `file_hash`) → duplicate file, blocked.
+  - `23514` check_violation on `uploads_file_hash_required_for_files`
+    (migration `002`) → a file upload (`file_path` set) without `file_hash`
+    is rejected. Link-only work items (`file_path` null) are exempt.
   - Check-constraint violation if neither `file_path` nor `link_url`.
   - RLS 42501 if `member_id !== auth.uid()` (members insert only their own).
 
