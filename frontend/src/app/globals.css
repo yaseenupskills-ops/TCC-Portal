@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+:root {
+  --stone-bg: #1c1712;
+  --stone-surface: #251f19;
+  --stone-surface-elevated: #2e261f;
+  --stone-border: #3d332a;
+  --stone-text: #f3ece2;
+  --stone-muted: #b0a292;
+  --vermilion: #a8391f;
+  --vermilion-hover: #bd4427;
+  --gold: #c9a24b;
+  --teal: #1c6e68;
+}
+
+@theme inline {
+  --color-stone-bg: var(--stone-bg);
+  --color-stone-surface: var(--stone-surface);
+  --color-stone-surface-elevated: var(--stone-surface-elevated);
+  --color-stone-border: var(--stone-border);
+  --color-stone-text: var(--stone-text);
+  --color-stone-muted: var(--stone-muted);
+  --color-vermilion: var(--vermilion);
+  --color-vermilion-hover: var(--vermilion-hover);
+  --color-gold: var(--gold);
+  --color-teal: var(--teal);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-tamil: var(--font-arima), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  background-color: var(--stone-bg);
+  background-image:
+    radial-gradient(circle at top left, rgba(168, 57, 31, 0.14), transparent 42%),
+    radial-gradient(circle at bottom right, rgba(28, 110, 104, 0.14), transparent 42%);
+  color: var(--stone-text);
+}
+
+/* Dark stone native select option readability */
+select option {
+  background-color: #251f19;
+  color: #f3ece2;
+}
