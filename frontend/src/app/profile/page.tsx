@@ -40,7 +40,7 @@ async function fetchProfileWithRetry(userId: string): Promise<Profile | null> {
 }
 
 export default function ProfilePage() {
-  const { configured, userId, loading: authLoading, error: authError } =
+  const { configured, userId, isLead, loading: authLoading, error: authError } =
     useAuthSession();
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -95,7 +95,7 @@ export default function ProfilePage() {
   const isLoading = configured && (authLoading || (Boolean(userId) && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading}>
+    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
       {isLoading && (
         <div
           className="grid gap-5 sm:grid-cols-2"

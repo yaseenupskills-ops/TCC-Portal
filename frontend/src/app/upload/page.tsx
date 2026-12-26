@@ -29,7 +29,7 @@ interface UploadSuccess {
 }
 
 export default function UploadPage() {
-  const { configured, userId, loading: authLoading, error: authError } =
+  const { configured, userId, isLead, loading: authLoading, error: authError } =
     useAuthSession();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -244,7 +244,7 @@ export default function UploadPage() {
   }
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading}>
+    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
       {configured && authLoading && (
         <div
           className="h-96 animate-pulse rounded-2xl border border-stone-border bg-stone-surface"

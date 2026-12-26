@@ -28,7 +28,7 @@ function getSafeExternalUrl(url: string | null): string | null {
 }
 
 export default function MyUploadsPage() {
-  const { configured, userId, loading: authLoading, error: authError } =
+  const { configured, userId, isLead, loading: authLoading, error: authError } =
     useAuthSession();
 
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -175,7 +175,7 @@ export default function MyUploadsPage() {
   const isLoading = configured && (authLoading || (Boolean(userId) && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading}>
+    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">

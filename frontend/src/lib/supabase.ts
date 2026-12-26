@@ -4,6 +4,13 @@ export type MemberRole = "member" | "lead" | "admin";
 
 export type UploadKind = "certificate" | "work";
 
+export type MarkAttendanceResult =
+  | "marked"
+  | "already_marked"
+  | "session_closed"
+  | "session_not_found"
+  | "member_not_found";
+
 export interface Profile {
   id: string;
   member_code: string;
@@ -33,6 +40,38 @@ export interface LeaderboardEntry {
   full_name: string;
   domain: string | null;
   stars: number;
+}
+
+export interface SessionItem {
+  id: string;
+  title: string;
+  starts_at: string;
+  is_open: boolean;
+  created_by: string | null;
+}
+
+export interface AttendanceProfileSnippet {
+  id?: string;
+  member_code: string;
+  full_name: string;
+  domain: string | null;
+}
+
+export interface SessionAttendeeRow {
+  id: string;
+  scanned_at: string;
+  profile: AttendanceProfileSnippet | null;
+}
+
+export interface MemberAttendanceRow {
+  id: string;
+  session_id: string;
+  scanned_at: string;
+  session: {
+    id: string;
+    title: string;
+    starts_at: string;
+  } | null;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";

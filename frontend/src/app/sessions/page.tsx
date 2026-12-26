@@ -1,0 +1,378 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { AppShell } from "@/components/AppShell";
+import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
+import {
+  formatAttendanceError,
+  formatSessionDateTime,
+} from "@/lib/attendance";
+import { getSupabaseClient, type SessionItem } from "@/lib/supabase";
+import { useAuthSession } from "@/lib/use-auth-session";
+
+interface SessionWithCount extends SessionItem {
+  attendee_count: number;
+}
+
+function unwrapAttendanceCount(embed: unknown): number {
+  if (!Array.isArray(embed) || embed.length === 0) return 0;
+  const first = embed[0];
+  if (first && typeof first === "object" && "count" in first) {
+    const value = (first as { count?: unknown }).count;
+    return typeof value === "number" ? value : Number(value) || 0;
+  }
+  return 0;
+}
+
+export default function SessionsPage() {
+  const {
+    configured,
+    userId,
+    isLead,
+    loading: authLoading,
+    error: authError,
+  } = useAuthSession();
+
+  const [sessions, setSessions] = useState<SessionWithCount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const [title, setTitle] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const handleRetry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!configured || !userId || !isLead) return;
+
+    let active = true;
+    const supabase = getSupabaseClient();
+
+    supabase
+      .from("sessions")
+      .select("id, title, starts_at, is_open, created_by, attendance(count)")
+      .order("starts_at", { ascending: false })
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          setError(formatAttendanceError(queryError));
+        } else {
+          const rows = (data ?? []).map((row) => ({
+            id: row.id as string,
+            title: row.title as string,
+            starts_at: row.starts_at as string,
+            is_open: Boolean(row.is_open),
+            created_by: (row.created_by as string | null) ?? null,
+            attendee_count: unwrapAttendanceCount(
+              (row as { attendance?: unknown }).attendance,
+            ),
+          }));
+          setSessions(rows);
+          setError(null);
+        }
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [configured, userId, isLead, reloadToken]);
+
+  async function handleCreateSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setActionError(null);
+    setActionMessage(null);
+
+    if (!userId) return;
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setFormError("Please enter a session title.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error: insertError } = await supabase
+        .from("sessions")
+        .insert({
+          title: trimmedTitle,
+          created_by: userId,
+        })
+        .select("id, title, starts_at, is_open, created_by")
+        .single();
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      const created: SessionWithCount = {
+        ...(data as SessionItem),
+        attendee_count: 0,
+      };
+      setSessions((prev) => [created, ...prev]);
+      setTitle("");
+      setActionMessage(`Created session "${created.title}".`);
+    } catch (err) {
+      setFormError(formatAttendanceError(err));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleToggleOpen(session: SessionWithCount) {
+    setTogglingId(session.id);
+    setActionError(null);
+    setActionMessage(null);
+
+    const nextOpen = !session.is_open;
+
+    try {
+      const supabase = getSupabaseClient();
+      const { error: updateError } = await supabase
+        .from("sessions")
+        .update({ is_open: nextOpen })
+        .eq("id", session.id);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === session.id ? { ...item, is_open: nextOpen } : item,
+        ),
+      );
+      setActionMessage(
+        nextOpen
+          ? `Reopened "${session.title}".`
+          : `Closed "${session.title}".`,
+      );
+    } catch (err) {
+      setActionError(formatAttendanceError(err));
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  const isLoading =
+    configured && (authLoading || (Boolean(userId) && isLead && loading));
+
+  return (
+    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+      {configured && !authLoading && authError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-vermilion/60 bg-vermilion/15 p-5 text-sm text-stone-text"
+        >
+          <p className="font-semibold text-gold">Could not verify access</p>
+          <p className="mt-1 text-stone-text/90">{authError}</p>
+        </div>
+      )}
+
+      {configured && !authLoading && !authError && userId && !isLead && (
+        <LeadsOnlyCard />
+      )}
+
+      {isLoading && (
+        <div className="space-y-4" aria-label="Loading sessions">
+          <div className="h-32 animate-pulse rounded-2xl border border-stone-border bg-stone-surface" />
+          <div className="h-28 animate-pulse rounded-2xl border border-stone-border bg-stone-surface" />
+          <div className="h-28 animate-pulse rounded-2xl border border-stone-border bg-stone-surface" />
+        </div>
+      )}
+
+      {configured && !isLoading && !authError && userId && isLead && (
+        <>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
+              Sessions
+            </h1>
+            <p className="mt-0.5 text-sm text-stone-muted">
+              Create meeting sessions, scan member QR codes, and export
+              attendance reports.
+            </p>
+          </div>
+
+          <section
+            aria-labelledby="create-session-heading"
+            className="rounded-2xl border border-stone-border bg-stone-surface p-5 shadow-lg shadow-black/25"
+          >
+            <h2
+              id="create-session-heading"
+              className="text-sm font-semibold text-stone-text"
+            >
+              Create a new session
+            </h2>
+
+            <form
+              onSubmit={handleCreateSession}
+              className="mt-3 flex flex-col gap-3 sm:flex-row"
+              noValidate
+            >
+              <label htmlFor="session-title" className="sr-only">
+                Session title
+              </label>
+              <input
+                id="session-title"
+                name="title"
+                type="text"
+                required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Week 4 Workshop — Git & PRs"
+                disabled={creating}
+                className="min-h-11 flex-1 rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-vermilion px-5 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {creating ? "Creating..." : "Create session"}
+              </button>
+            </form>
+
+            {formError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-vermilion/60 bg-vermilion/15 px-3 py-2 text-xs text-stone-text"
+              >
+                {formError}
+              </p>
+            )}
+          </section>
+
+          {actionMessage && (
+            <div
+              role="status"
+              className="rounded-xl border border-teal/60 bg-teal/15 px-4 py-3 text-sm text-stone-text"
+            >
+              {actionMessage}
+            </div>
+          )}
+
+          {actionError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-vermilion/60 bg-vermilion/15 px-4 py-3 text-sm text-stone-text"
+            >
+              {actionError}
+            </div>
+          )}
+
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-vermilion/60 bg-vermilion/15 p-5 text-sm text-stone-text"
+            >
+              <p className="font-semibold text-gold">Could not load sessions</p>
+              <p className="mt-1 text-stone-text/90">{error}</p>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-vermilion px-4 text-sm font-medium text-stone-text transition hover:bg-vermilion-hover"
+              >
+                Try again
+              </button>
+            </div>
+          ) : sessions.length === 0 ? (
+            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
+              <h2 className="text-lg font-semibold text-stone-text">
+                No sessions yet
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-sm text-sm text-stone-muted">
+                Create your first session above to start scanning member QR
+                codes.
+              </p>
+            </section>
+          ) : (
+            <ul className="space-y-3" aria-label="Sessions list">
+              {sessions.map((session) => {
+                const isToggling = togglingId === session.id;
+                return (
+                  <li
+                    key={session.id}
+                    className="rounded-2xl border border-stone-border bg-stone-surface p-4 shadow-lg shadow-black/20 sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                              session.is_open
+                                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                                : "border-stone-border bg-stone-bg text-stone-muted"
+                            }`}
+                          >
+                            {session.is_open ? "Open" : "Closed"}
+                          </span>
+                          <span className="text-xs text-stone-muted">
+                            {formatSessionDateTime(session.starts_at)}
+                          </span>
+                        </div>
+                        <h2 className="mt-2 break-words text-base font-semibold text-stone-text">
+                          {session.title}
+                        </h2>
+                      </div>
+
+                      <div className="shrink-0 rounded-xl border border-stone-border bg-stone-bg px-3 py-1.5 text-right">
+                        <p className="font-mono text-base font-semibold leading-tight text-gold tabular-nums">
+                          {session.attendee_count}
+                        </p>
+                        <p className="text-[11px] text-stone-muted">
+                          {session.attendee_count === 1
+                            ? "attendee"
+                            : "attendees"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-border/70 pt-3.5">
+                      <Link
+                        href={`/sessions/${session.id}/scan`}
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-vermilion px-4 text-xs font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+                      >
+                        Scan
+                      </Link>
+                      <Link
+                        href={`/sessions/${session.id}`}
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-4 text-xs font-medium text-stone-text transition hover:bg-teal/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+                      >
+                        Report
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleOpen(session)}
+                        disabled={isToggling}
+                        className="ml-auto inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-border bg-stone-bg px-3.5 text-xs font-medium text-stone-muted transition hover:border-gold/50 hover:text-stone-text focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isToggling
+                          ? "Updating..."
+                          : session.is_open
+                            ? "Close session"
+                            : "Reopen session"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </AppShell>
+  );
+}

@@ -24,7 +24,7 @@ function getRankClasses(rank: number): string {
 }
 
 export default function LeaderboardPage() {
-  const { configured, userId, loading: authLoading, error: authError } =
+  const { configured, userId, isLead, loading: authLoading, error: authError } =
     useAuthSession();
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -69,7 +69,7 @@ export default function LeaderboardPage() {
   const currentUserRank = entries.findIndex((entry) => entry.id === userId) + 1;
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading}>
+    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
