@@ -42,3 +42,10 @@ select option {
   background-color: #251f19;
   color: #f3ece2;
 }
+
+/* Keep html5-qrcode video responsive inside mobile cards */
+#tcc-qr-reader video {
+  width: 100% !important;
+  height: auto !important;
+  display: block;
+}

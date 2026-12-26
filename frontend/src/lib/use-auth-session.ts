@@ -3,11 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatAuthError } from "@/lib/auth-errors";
-import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  type MemberRole,
+} from "@/lib/supabase";
 
 interface UseAuthSessionResult {
   configured: boolean;
   userId: string | null;
+  role: MemberRole | null;
+  isLead: boolean;
   loading: boolean;
   error: string | null;
 }
@@ -17,6 +23,7 @@ export function useAuthSession(): UseAuthSessionResult {
   const configured = isSupabaseConfigured();
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [role, setRole] = useState<MemberRole | null>(null);
   const [loading, setLoading] = useState(configured);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,27 +33,51 @@ export function useAuthSession(): UseAuthSessionResult {
     let active = true;
     const supabase = getSupabaseClient();
 
-    supabase.auth
-      .getSession()
-      .then(({ data, error: sessionError }) => {
+    async function loadRole(uid: string): Promise<MemberRole> {
+      const { data } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", uid)
+        .maybeSingle();
+
+      const value = data?.role;
+      if (value === "lead" || value === "admin") {
+        return value;
+      }
+      return "member";
+    }
+
+    async function hydrate() {
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
         if (!active) return;
+
         if (sessionError) {
           setError(formatAuthError(sessionError));
           setLoading(false);
           return;
         }
+
         if (!data.session) {
           router.replace("/login");
           return;
         }
-        setUserId(data.session.user.id);
+
+        const uid = data.session.user.id;
+        setUserId(uid);
+
+        const resolvedRole = await loadRole(uid);
+        if (!active) return;
+        setRole(resolvedRole);
         setLoading(false);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!active) return;
         setError(formatAuthError(err));
         setLoading(false);
-      });
+      }
+    }
+
+    hydrate();
 
     const {
       data: { subscription },
@@ -54,6 +85,7 @@ export function useAuthSession(): UseAuthSessionResult {
       if (!active) return;
       if (!session) {
         setUserId(null);
+        setRole(null);
         router.replace("/login");
       } else {
         setUserId(session.user.id);
@@ -66,5 +98,12 @@ export function useAuthSession(): UseAuthSessionResult {
     };
   }, [configured, router]);
 
-  return { configured, userId, loading, error };
+  return {
+    configured,
+    userId,
+    role,
+    isLead: role === "lead" || role === "admin",
+    loading,
+    error,
+  };
 }
