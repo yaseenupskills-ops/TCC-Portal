@@ -2,6 +2,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type MemberRole = "member" | "lead" | "admin";
 
+export type UploadKind = "certificate" | "work";
+
 export interface Profile {
   id: string;
   member_code: string;
@@ -11,6 +13,26 @@ export interface Profile {
   role: MemberRole;
   stars: number;
   created_at: string;
+}
+
+export interface UploadItem {
+  id: string;
+  kind: UploadKind;
+  title: string;
+  description: string | null;
+  domain: string | null;
+  file_path: string | null;
+  link_url: string | null;
+  stars_awarded: number;
+  created_at: string;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  member_code: string;
+  full_name: string;
+  domain: string | null;
+  stars: number;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
