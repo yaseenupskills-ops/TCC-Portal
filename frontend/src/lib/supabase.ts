@@ -11,6 +11,8 @@ export type MarkAttendanceResult =
   | "session_not_found"
   | "member_not_found";
 
+export type TaskStatus = "pending" | "submitted" | "done";
+
 export interface Profile {
   id: string;
   member_code: string;
@@ -72,6 +74,47 @@ export interface MemberAttendanceRow {
     title: string;
     starts_at: string;
   } | null;
+}
+
+export interface AssigneeProfile {
+  id: string;
+  member_code: string;
+  full_name: string;
+  domain: string | null;
+  role: MemberRole;
+}
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  description: string | null;
+  domain: string | null;
+  deadline: string | null;
+  week_start: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface TaskAssignmentRow {
+  id: string;
+  task_id: string;
+  member_id: string;
+  status: TaskStatus;
+  submission_url: string | null;
+  submission_note: string | null;
+  submitted_at: string | null;
+  profile: AttendanceProfileSnippet | null;
+}
+
+export interface MemberTaskAssignmentRow {
+  id: string;
+  task_id: string;
+  member_id: string;
+  status: TaskStatus;
+  submission_url: string | null;
+  submission_note: string | null;
+  submitted_at: string | null;
+  task: TaskItem | null;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
