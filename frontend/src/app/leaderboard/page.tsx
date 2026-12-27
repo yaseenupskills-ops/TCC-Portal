@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
-import { DOMAINS, formatDomainLabel } from "@/lib/domains";
+import { TeamBadge } from "@/components/TeamBadge";
+import { DOMAINS } from "@/lib/domains";
+import { isCore } from "@/lib/roles";
 import { getSupabaseClient, type LeaderboardEntry } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
 import { formatUploadError } from "@/lib/uploads";
@@ -47,7 +49,7 @@ export default function LeaderboardPage() {
 
     supabase
       .from("profiles")
-      .select("id, member_code, full_name, domain, stars")
+      .select("id, member_code, full_name, domain, role, stars")
       .eq("status", "active")
       .order("stars", { ascending: false })
       .order("full_name", { ascending: true })
@@ -71,7 +73,9 @@ export default function LeaderboardPage() {
     const list =
       selectedDomain === "all"
         ? entries
-        : entries.filter((entry) => entry.domain === selectedDomain);
+        : entries.filter(
+            (entry) => !isCore(entry.role) && entry.domain === selectedDomain,
+          );
     return list.slice(0, LEADERBOARD_LIMIT);
   }, [entries, selectedDomain]);
 
@@ -227,18 +231,16 @@ export default function LeaderboardPage() {
                           <span className="font-mono text-xs text-gold/90">
                             {entry.member_code}
                           </span>
-                          {entry.domain && (
-                            <span className="inline-flex items-center rounded-full border border-teal/50 bg-teal/20 px-2 py-0.5 text-[11px] font-medium text-stone-text sm:hidden">
-                              {formatDomainLabel(entry.domain, "No team")}
-                            </span>
-                          )}
+                          <TeamBadge
+                            role={entry.role}
+                            domain={entry.domain}
+                            className="px-2 py-0.5 text-[11px] sm:hidden"
+                          />
                         </div>
                       </div>
 
                       <div className="hidden sm:block">
-                        <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                          {formatDomainLabel(entry.domain, "No team")}
-                        </span>
+                        <TeamBadge role={entry.role} domain={entry.domain} />
                       </div>
 
                       <div className="flex items-center justify-end gap-1.5 text-right font-semibold tabular-nums text-stone-text">

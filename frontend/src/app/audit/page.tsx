@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
+import { TeamBadge } from "@/components/TeamBadge";
 import { formatSessionDateTime } from "@/lib/attendance";
+import type { ClubRole } from "@/lib/roles";
 import { getSupabaseClient, type AuditLogRow } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
 
@@ -11,15 +13,17 @@ interface NameSnippet {
   id: string;
   full_name: string;
   member_code: string;
+  role: ClubRole | null;
+  domain: string | null;
 }
 
-function formatDetails(details: unknown): string {
-  if (details === null || details === undefined) return "";
-  if (typeof details === "string") return details;
+function formatDetails(detail: unknown): string {
+  if (detail === null || detail === undefined) return "";
+  if (typeof detail === "string") return detail;
   try {
-    return JSON.stringify(details);
+    return JSON.stringify(detail);
   } catch {
-    return String(details);
+    return String(detail);
   }
 }
 
@@ -58,7 +62,7 @@ export default function AuditLogPage() {
       try {
         const { data: logData, error: logError } = await supabase
           .from("audit_log")
-          .select("id, actor_id, target_id, action, details, created_at")
+          .select("id, actor_id, action, target_id, detail, created_at")
           .order("created_at", { ascending: false })
           .limit(100);
 
@@ -77,7 +81,7 @@ export default function AuditLogPage() {
         if (idSet.size > 0) {
           const { data: profileData } = await supabase
             .from("profiles")
-            .select("id, member_code, full_name")
+            .select("id, member_code, full_name, role, domain")
             .in("id", Array.from(idSet));
 
           if (!active) return;
@@ -234,7 +238,7 @@ export default function AuditLogPage() {
                         const target = row.target_id
                           ? nameMap[row.target_id]
                           : undefined;
-                        const detailsText = formatDetails(row.details);
+                        const detailsText = formatDetails(row.detail);
 
                         return (
                           <tr
@@ -257,9 +261,16 @@ export default function AuditLogPage() {
                                   <p className="font-medium text-stone-text">
                                     {actor.full_name}
                                   </p>
-                                  <p className="font-mono text-xs text-stone-muted">
-                                    {actor.member_code}
-                                  </p>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-xs text-stone-muted">
+                                      {actor.member_code}
+                                    </span>
+                                    <TeamBadge
+                                      role={actor.role}
+                                      domain={actor.domain}
+                                      className="px-2 py-0 text-[10px]"
+                                    />
+                                  </div>
                                 </>
                               ) : (
                                 <span className="text-xs text-stone-muted">
@@ -273,9 +284,16 @@ export default function AuditLogPage() {
                                   <p className="font-medium text-stone-text">
                                     {target.full_name}
                                   </p>
-                                  <p className="font-mono text-xs text-gold">
-                                    {target.member_code}
-                                  </p>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-xs text-gold">
+                                      {target.member_code}
+                                    </span>
+                                    <TeamBadge
+                                      role={target.role}
+                                      domain={target.domain}
+                                      className="px-2 py-0 text-[10px]"
+                                    />
+                                  </div>
                                 </>
                               ) : (
                                 <span className="text-xs text-stone-muted">

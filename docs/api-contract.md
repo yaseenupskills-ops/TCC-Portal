@@ -378,7 +378,7 @@ const { error } = await supabase.rpc('assign_role', {
 ```js
 const { data, error } = await supabase
   .from('audit_log')
-  .select('id, actor_id, target_id, action, details, created_at')
+  .select('id, actor_id, action, target_id, detail, created_at')
   .order('created_at', { ascending: false })
   .limit(100)
 ```

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { MemberQrCard } from "@/components/MemberQrCard";
 import { StarIcon } from "@/components/StarIcon";
+import { TeamBadge } from "@/components/TeamBadge";
 import { formatAuthError } from "@/lib/auth-errors";
-import { formatDomainLabel } from "@/lib/domains";
 import { formatRoleLabel, getRoleBadgeClasses } from "@/lib/roles";
 import { getSupabaseClient, type Profile } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
@@ -152,9 +152,11 @@ export default function ProfilePage() {
                 >
                   {formatRoleLabel(profile.role)}
                 </span>
-                <span className="inline-flex shrink-0 items-center rounded-full border border-teal/60 bg-teal/20 px-3 py-1 text-xs font-medium text-stone-text">
-                  {formatDomainLabel(profile.domain, "No team")}
-                </span>
+                <TeamBadge
+                  role={profile.role}
+                  domain={profile.domain}
+                  className="px-3 py-1"
+                />
               </div>
             </div>
 

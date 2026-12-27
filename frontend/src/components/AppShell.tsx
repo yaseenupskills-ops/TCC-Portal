@@ -92,6 +92,11 @@ export function AppShell({
     }
   }
 
+  const normalizedPath =
+    pathname.length > 1 && pathname.endsWith("/")
+      ? pathname.slice(0, -1)
+      : pathname;
+
   const navItems: readonly NavItem[] = [
     ...BASE_NAV_LINKS,
     ...(isManager ? MANAGER_NAV_LINKS : []),
@@ -125,19 +130,19 @@ export function AppShell({
           {!isBlocked && (
             <nav
               aria-label="Primary navigation"
-              className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5"
+              className="flex flex-wrap items-center gap-1.5"
             >
               {navItems.map((item) => {
                 const active = item.matchPrefix
-                  ? pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`)
-                  : pathname === item.href;
+                  ? normalizedPath === item.href ||
+                    normalizedPath.startsWith(`${item.href}/`)
+                  : normalizedPath === item.href;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
+                    className={`inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
                       active
                         ? "border border-gold/40 bg-vermilion/25 text-gold"
                         : "border border-transparent text-stone-muted hover:bg-stone-surface hover:text-stone-text"

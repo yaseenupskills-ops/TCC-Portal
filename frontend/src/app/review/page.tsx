@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
+import { TeamBadge } from "@/components/TeamBadge";
 import { Toast, type ToastMessage } from "@/components/Toast";
-import { DOMAINS, formatDomainLabel } from "@/lib/domains";
+import { DOMAINS } from "@/lib/domains";
+import { isCore as checkIsCore, type ClubRole } from "@/lib/roles";
 import { getSupabaseClient, type UploadItem } from "@/lib/supabase";
 import { getSafeHttpUrl } from "@/lib/tasks";
 import {
@@ -21,6 +23,7 @@ interface ManagedMember {
   member_code: string;
   full_name: string;
   domain: string | null;
+  role: ClubRole | null;
   stars: number;
 }
 
@@ -89,7 +92,7 @@ export default function ReviewUploadsPage() {
       try {
         let membersQuery = supabase
           .from("profiles")
-          .select("id, member_code, full_name, domain, stars")
+          .select("id, member_code, full_name, domain, role, stars")
           .order("full_name", { ascending: true });
 
         if (!isCore) {
@@ -169,13 +172,19 @@ export default function ReviewUploadsPage() {
 
   const filterableMembers = useMemo(() => {
     if (!isCore || domainFilter === "all") return members;
-    return members.filter((m) => m.domain === domainFilter);
+    return members.filter(
+      (m) => !checkIsCore(m.role) && m.domain === domainFilter,
+    );
   }, [members, isCore, domainFilter]);
 
   const filteredUploads = useMemo(() => {
     return uploads.filter((upload) => {
       const owner = memberById.get(upload.member_id);
-      if (isCore && domainFilter !== "all" && owner?.domain !== domainFilter) {
+      if (
+        isCore &&
+        domainFilter !== "all" &&
+        (checkIsCore(owner?.role) || owner?.domain !== domainFilter)
+      ) {
         return false;
       }
       if (memberFilter !== "all" && upload.member_id !== memberFilter) {
@@ -454,12 +463,10 @@ export default function ReviewUploadsPage() {
                                 ? "Certificate"
                                 : "Work"}
                             </span>
-                            <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                              {formatDomainLabel(
-                                owner?.domain ?? item.domain,
-                                "No team",
-                              )}
-                            </span>
+                            <TeamBadge
+                              role={owner?.role}
+                              domain={owner?.domain ?? item.domain}
+                            />
                             <span className="text-xs text-stone-muted">
                               {formatUploadDate(item.created_at)}
                             </span>

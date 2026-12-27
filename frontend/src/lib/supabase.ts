@@ -128,9 +128,9 @@ export interface MemberTaskAssignmentRow {
 export interface AuditLogRow {
   id: string;
   actor_id: string | null;
-  target_id: string | null;
   action: string;
-  details: unknown;
+  target_id: string | null;
+  detail: unknown;
   created_at: string;
 }
 

@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
+import { TeamBadge } from "@/components/TeamBadge";
 import { Toast, type ToastMessage } from "@/components/Toast";
-import { DOMAINS, formatDomainLabel, type DomainName } from "@/lib/domains";
+import { DOMAINS, type DomainName } from "@/lib/domains";
 import {
   formatRoleLabel,
   getAssignableRoles,
@@ -139,31 +140,57 @@ export default function MembersPage() {
     reloadToken,
   ]);
 
-  const scopedProfiles = useMemo(() => {
-    if (!isCore || domainFilter === "all") return profiles;
-    return profiles.filter((profile) => profile.domain === domainFilter);
-  }, [profiles, isCore, domainFilter]);
+  const coreMembers = useMemo(
+    () =>
+      isCore
+        ? profiles.filter(
+            (profile) =>
+              checkIsCore(profile.role) &&
+              (showRemoved
+                ? profile.status === "active" || profile.status === "removed"
+                : profile.status === "active"),
+          )
+        : [],
+    [profiles, isCore, showRemoved],
+  );
+
+  const nonCoreProfiles = useMemo(
+    () => profiles.filter((profile) => !checkIsCore(profile.role)),
+    [profiles],
+  );
+
+  const scopedDomainProfiles = useMemo(() => {
+    if (!isCore || domainFilter === "all") return nonCoreProfiles;
+    return nonCoreProfiles.filter((profile) => profile.domain === domainFilter);
+  }, [nonCoreProfiles, isCore, domainFilter]);
 
   const pendingList = useMemo(
-    () => scopedProfiles.filter((profile) => profile.status === "pending"),
-    [scopedProfiles],
+    () =>
+      scopedDomainProfiles.filter((profile) => profile.status === "pending"),
+    [scopedDomainProfiles],
   );
 
   const memberList = useMemo(
     () =>
-      scopedProfiles.filter((profile) =>
+      scopedDomainProfiles.filter((profile) =>
         showRemoved
           ? profile.status === "active" || profile.status === "removed"
           : profile.status === "active",
       ),
-    [scopedProfiles, showRemoved],
+    [scopedDomainProfiles, showRemoved],
   );
 
   const removedCount = useMemo(
     () =>
-      scopedProfiles.filter((profile) => profile.status === "removed").length,
-    [scopedProfiles],
+      profiles.filter((profile) => {
+        if (profile.status !== "removed") return false;
+        if (checkIsCore(profile.role)) return isCore;
+        return !isCore || domainFilter === "all" || profile.domain === domainFilter;
+      }).length,
+    [profiles, isCore, domainFilter],
   );
+
+  const totalMembersTabCount = coreMembers.length + memberList.length;
 
   async function handleApprove(member: Profile) {
     setBusyId(member.id);
@@ -246,10 +273,20 @@ export default function MembersPage() {
     setRoleEditorMember(member);
   }
 
+  const roleNeedsDomainPicker =
+    roleEditorMember !== null &&
+    (selectedRole === "lead" ||
+      selectedRole === "co_lead" ||
+      (selectedRole === "member" && !roleEditorMember.domain));
+
   async function handleAssignRole() {
     if (!roleEditorMember) return;
     const target = roleEditorMember;
-    const pDomain = checkIsCore(selectedRole) ? null : selectedRoleDomain;
+    const pDomain = checkIsCore(selectedRole)
+      ? null
+      : roleNeedsDomainPicker
+        ? selectedRoleDomain
+        : target.domain;
 
     setBusyId(target.id);
     try {
@@ -267,7 +304,7 @@ export default function MembersPage() {
             ? {
                 ...row,
                 role: selectedRole,
-                domain: pDomain ?? row.domain,
+                domain: pDomain,
               }
             : row,
         ),
@@ -387,7 +424,7 @@ export default function MembersPage() {
                       : "text-stone-muted hover:text-stone-text"
                   }`}
                 >
-                  Members ({memberList.length})
+                  Members ({totalMembersTabCount})
                 </button>
               </div>
 
@@ -454,9 +491,10 @@ export default function MembersPage() {
                               <span className="font-mono text-xs text-gold">
                                 {member.member_code}
                               </span>
-                              <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                                {formatDomainLabel(member.domain, "No team")}
-                              </span>
+                              <TeamBadge
+                                role={member.role}
+                                domain={member.domain}
+                              />
                               <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/15 px-2.5 py-0.5 text-xs font-medium text-gold">
                                 Pending
                               </span>
@@ -494,131 +532,268 @@ export default function MembersPage() {
                   })}
                 </ul>
               )
-            ) : memberList.length === 0 ? (
-              <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-                <h2 className="text-base font-semibold text-stone-text">
-                  No members found
-                </h2>
-                <p className="mx-auto mt-1 max-w-sm text-sm text-stone-muted">
-                  No members match the current filter.
-                </p>
-              </section>
             ) : (
-              <ul className="space-y-3" aria-label="Club members">
-                {memberList.map((member) => {
-                  const isBusy = busyId === member.id;
-                  const isSelf = member.id === userId;
-                  const isRemoved = member.status === "removed";
-                  const canEditThisRole =
-                    isCore && !isSelf && member.role !== "president";
+              <div className="space-y-6">
+                {isCore && coreMembers.length > 0 && (
+                  <section aria-labelledby="core-team-heading" className="space-y-3">
+                    <div className="flex items-center justify-between border-b border-gold/30 pb-2">
+                      <h2
+                        id="core-team-heading"
+                        className="text-sm font-semibold text-gold"
+                      >
+                        Core Team ({coreMembers.length})
+                      </h2>
+                      <span className="text-xs text-stone-muted">
+                        Club-wide leadership
+                      </span>
+                    </div>
 
-                  return (
-                    <li
-                      key={member.id}
-                      className={`rounded-2xl border p-4 shadow-lg shadow-black/20 sm:p-5 ${
-                        isRemoved
-                          ? "border-vermilion/40 bg-stone-surface/60 opacity-85"
-                          : "border-stone-border bg-stone-surface"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="break-words text-base font-semibold text-stone-text">
-                              {member.full_name}
-                            </p>
-                            {isSelf && (
-                              <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[11px] font-medium text-gold">
-                                You
-                              </span>
-                            )}
-                            {isRemoved && (
-                              <span className="inline-flex items-center rounded-full border border-vermilion/70 bg-vermilion/20 px-2 py-0.5 text-[11px] font-medium text-red-200">
-                                Removed
-                              </span>
-                            )}
-                          </div>
+                    <ul className="space-y-3" aria-label="Core team members">
+                      {coreMembers.map((member) => {
+                        const isBusy = busyId === member.id;
+                        const isSelf = member.id === userId;
+                        const isRemoved = member.status === "removed";
+                        const canEditThisRole =
+                          viewer.isPresident &&
+                          !isSelf &&
+                          member.role !== "president";
 
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs text-gold">
-                              {member.member_code}
-                            </span>
-                            <span
-                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getRoleBadgeClasses(
-                                member.role,
-                              )}`}
-                            >
-                              {formatRoleLabel(member.role)}
-                            </span>
-                            <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                              {formatDomainLabel(member.domain, "No team")}
-                            </span>
-                            <span className="text-xs text-stone-muted">
-                              {member.stars} stars
-                            </span>
-                          </div>
-                        </div>
+                        return (
+                          <li
+                            key={member.id}
+                            className={`rounded-2xl border p-4 shadow-lg shadow-black/20 sm:p-5 ${
+                              isRemoved
+                                ? "border-vermilion/40 bg-stone-surface/60 opacity-85"
+                                : "border-gold/35 bg-stone-surface"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="break-words text-base font-semibold text-stone-text">
+                                    {member.full_name}
+                                  </p>
+                                  {isSelf && (
+                                    <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[11px] font-medium text-gold">
+                                      You
+                                    </span>
+                                  )}
+                                  {isRemoved && (
+                                    <span className="inline-flex items-center rounded-full border border-vermilion/70 bg-vermilion/20 px-2 py-0.5 text-[11px] font-medium text-red-200">
+                                      Removed
+                                    </span>
+                                  )}
+                                </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {isCore && (
-                            <select
-                              aria-label={`Change domain for ${member.full_name}`}
-                              value={member.domain ?? ""}
-                              onChange={(event) =>
-                                handleChangeDomain(member, event.target.value)
-                              }
-                              disabled={isBusy}
-                              className="min-h-9 rounded-lg border border-stone-border bg-stone-bg px-2.5 text-xs text-stone-text focus:border-gold focus:outline-none disabled:opacity-50"
-                            >
-                              {!member.domain && (
-                                <option value="">Set team...</option>
-                              )}
-                              {DOMAINS.map((domain) => (
-                                <option key={domain} value={domain}>
-                                  {domain}
-                                </option>
-                              ))}
-                            </select>
-                          )}
+                                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs text-gold">
+                                    {member.member_code}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getRoleBadgeClasses(
+                                      member.role,
+                                    )}`}
+                                  >
+                                    {formatRoleLabel(member.role)}
+                                  </span>
+                                  <TeamBadge
+                                    role={member.role}
+                                    domain={member.domain}
+                                  />
+                                  <span className="text-xs text-stone-muted">
+                                    {member.stars} stars
+                                  </span>
+                                </div>
+                              </div>
 
-                          {canEditThisRole && (
-                            <button
-                              type="button"
-                              onClick={() => openRoleEditor(member)}
-                              disabled={isBusy}
-                              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-3 text-xs font-medium text-gold transition hover:bg-gold/20 disabled:opacity-50"
-                            >
-                              Assign role
-                            </button>
-                          )}
+                              <div className="flex flex-wrap items-center gap-2">
+                                {canEditThisRole && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openRoleEditor(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-3 text-xs font-medium text-gold transition hover:bg-gold/20 disabled:opacity-50"
+                                  >
+                                    Assign role
+                                  </button>
+                                )}
 
-                          {isRemoved && (
-                            <button
-                              type="button"
-                              onClick={() => handleApprove(member)}
-                              disabled={isBusy}
-                              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3 text-xs font-medium text-stone-text transition hover:bg-teal/35 disabled:opacity-50"
-                            >
-                              Re-approve
-                            </button>
-                          )}
+                                {isRemoved && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApprove(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3 text-xs font-medium text-stone-text transition hover:bg-teal/35 disabled:opacity-50"
+                                  >
+                                    Re-approve
+                                  </button>
+                                )}
 
-                          {canRemove && !isRemoved && !isSelf && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRemoveMember(member)}
-                              disabled={isBusy}
-                              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-stone-border bg-stone-bg px-3 text-xs font-medium text-stone-muted transition hover:border-vermilion/70 hover:bg-vermilion/15 hover:text-stone-text disabled:opacity-50"
-                            >
-                              Remove
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                                {canRemove && !isRemoved && !isSelf && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRemoveMember(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-stone-border bg-stone-bg px-3 text-xs font-medium text-stone-muted transition hover:border-vermilion/70 hover:bg-vermilion/15 hover:text-stone-text disabled:opacity-50"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+
+                <section aria-labelledby="team-members-heading" className="space-y-3">
+                  {isCore && (
+                    <div className="flex items-center justify-between border-b border-stone-border pb-2">
+                      <h2
+                        id="team-members-heading"
+                        className="text-sm font-semibold text-stone-text"
+                      >
+                        {domainFilter === "all"
+                          ? `Team Members (${memberList.length})`
+                          : `${domainFilter} (${memberList.length})`}
+                      </h2>
+                    </div>
+                  )}
+
+                  {memberList.length === 0 ? (
+                    <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
+                      <h3 className="text-base font-semibold text-stone-text">
+                        No members found
+                      </h3>
+                      <p className="mx-auto mt-1 max-w-sm text-sm text-stone-muted">
+                        No team members match the current filter.
+                      </p>
+                    </section>
+                  ) : (
+                    <ul className="space-y-3" aria-label="Club members">
+                      {memberList.map((member) => {
+                        const isBusy = busyId === member.id;
+                        const isSelf = member.id === userId;
+                        const isRemoved = member.status === "removed";
+                        const canEditThisRole =
+                          isCore && !isSelf && !checkIsCore(member.role);
+
+                        return (
+                          <li
+                            key={member.id}
+                            className={`rounded-2xl border p-4 shadow-lg shadow-black/20 sm:p-5 ${
+                              isRemoved
+                                ? "border-vermilion/40 bg-stone-surface/60 opacity-85"
+                                : "border-stone-border bg-stone-surface"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="break-words text-base font-semibold text-stone-text">
+                                    {member.full_name}
+                                  </p>
+                                  {isSelf && (
+                                    <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[11px] font-medium text-gold">
+                                      You
+                                    </span>
+                                  )}
+                                  {isRemoved && (
+                                    <span className="inline-flex items-center rounded-full border border-vermilion/70 bg-vermilion/20 px-2 py-0.5 text-[11px] font-medium text-red-200">
+                                      Removed
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs text-gold">
+                                    {member.member_code}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getRoleBadgeClasses(
+                                      member.role,
+                                    )}`}
+                                  >
+                                    {formatRoleLabel(member.role)}
+                                  </span>
+                                  <TeamBadge
+                                    role={member.role}
+                                    domain={member.domain}
+                                  />
+                                  <span className="text-xs text-stone-muted">
+                                    {member.stars} stars
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isCore && !checkIsCore(member.role) && (
+                                  <select
+                                    aria-label={`Change domain for ${member.full_name}`}
+                                    value={member.domain ?? ""}
+                                    onChange={(event) =>
+                                      handleChangeDomain(
+                                        member,
+                                        event.target.value,
+                                      )
+                                    }
+                                    disabled={isBusy}
+                                    className="min-h-9 rounded-lg border border-stone-border bg-stone-bg px-2.5 text-xs text-stone-text focus:border-gold focus:outline-none disabled:opacity-50"
+                                  >
+                                    {!member.domain && (
+                                      <option value="">Set team...</option>
+                                    )}
+                                    {DOMAINS.map((domain) => (
+                                      <option key={domain} value={domain}>
+                                        {domain}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+
+                                {canEditThisRole && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openRoleEditor(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-3 text-xs font-medium text-gold transition hover:bg-gold/20 disabled:opacity-50"
+                                  >
+                                    Assign role
+                                  </button>
+                                )}
+
+                                {isRemoved && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApprove(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3 text-xs font-medium text-stone-text transition hover:bg-teal/35 disabled:opacity-50"
+                                  >
+                                    Re-approve
+                                  </button>
+                                )}
+
+                                {canRemove && !isRemoved && !isSelf && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRemoveMember(member)}
+                                    disabled={isBusy}
+                                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-stone-border bg-stone-bg px-3 text-xs font-medium text-stone-muted transition hover:border-vermilion/70 hover:bg-vermilion/15 hover:text-stone-text disabled:opacity-50"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
             )}
           </>
         )}
@@ -712,7 +887,7 @@ export default function MembersPage() {
                 </select>
               </div>
 
-              {!checkIsCore(selectedRole) && (
+              {roleNeedsDomainPicker && (
                 <div className="space-y-1.5">
                   <label
                     htmlFor="assign-role-domain"
@@ -735,6 +910,12 @@ export default function MembersPage() {
                     ))}
                   </select>
                 </div>
+              )}
+
+              {checkIsCore(selectedRole) && (
+                <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold">
+                  Core Team roles belong to no domain (club-wide).
+                </p>
               )}
             </div>
 
