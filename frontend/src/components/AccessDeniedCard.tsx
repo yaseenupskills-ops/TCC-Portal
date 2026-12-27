@@ -1,6 +1,14 @@
 import Link from "next/link";
 
-export function LeadsOnlyCard() {
+interface AccessDeniedCardProps {
+  title?: string;
+  message?: string;
+}
+
+export function AccessDeniedCard({
+  title = "Managers only",
+  message = "This page is available only to the TCC core team, leads, and co-leads.",
+}: AccessDeniedCardProps) {
   return (
     <section
       role="alert"
@@ -23,21 +31,14 @@ export function LeadsOnlyCard() {
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
       </div>
-      <h1 className="mt-4 text-xl font-semibold text-stone-text">Leads only</h1>
+      <h1 className="mt-4 text-xl font-semibold text-stone-text">{title}</h1>
       <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-stone-muted">
-        This page is available only to TCC leads and admins. You can still view
-        your own attendance history and QR code.
+        {message}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2.5">
         <Link
-          href="/attendance"
-          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-vermilion px-4 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover"
-        >
-          My attendance
-        </Link>
-        <Link
           href="/profile"
-          className="inline-flex min-h-10 items-center justify-center rounded-xl border border-stone-border bg-stone-bg px-4 text-sm font-medium text-stone-text transition hover:border-gold/50"
+          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-vermilion px-4 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover"
         >
           Back to profile
         </Link>

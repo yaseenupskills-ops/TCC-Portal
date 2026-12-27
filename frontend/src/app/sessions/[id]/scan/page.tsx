@@ -10,8 +10,8 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
-import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
 import {
   formatAttendanceError,
   formatScanTime,
@@ -28,7 +28,7 @@ import {
   type SessionAttendeeRow,
   type SessionItem,
 } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 const SCAN_COOLDOWN_MS = 3000;
 const QR_READER_ELEMENT_ID = "tcc-qr-reader";
@@ -71,13 +71,16 @@ function SessionScanContent() {
   const params = useParams<{ id: string }>();
   const sessionId = typeof params?.id === "string" ? params.id : "";
 
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    isManager,
+    canManageDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [session, setSession] = useState<SessionItem | null>(null);
   const [attendees, setAttendees] = useState<SessionAttendeeRow[]>([]);
@@ -108,7 +111,15 @@ function SessionScanContent() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || !isLead || !sessionId) return;
+    if (
+      !configured ||
+      !userId ||
+      viewerStatus !== "active" ||
+      !isManager ||
+      !sessionId
+    ) {
+      return;
+    }
 
     let active = true;
     const supabase = getSupabaseClient();
@@ -118,7 +129,7 @@ function SessionScanContent() {
         const [sessionRes, attendanceRes] = await Promise.all([
           supabase
             .from("sessions")
-            .select("id, title, starts_at, is_open, created_by")
+            .select("id, title, domain, starts_at, is_open, created_by")
             .eq("id", sessionId)
             .maybeSingle(),
           supabase
@@ -141,11 +152,17 @@ function SessionScanContent() {
           return;
         }
 
+        const loadedSession = sessionRes.data as SessionItem;
+        setSession(loadedSession);
+
+        if (!canManageDomain(loadedSession.domain)) {
+          setPageError("This session belongs to another team.");
+          return;
+        }
+
         if (attendanceRes.error) {
           throw attendanceRes.error;
         }
-
-        setSession(sessionRes.data as SessionItem);
 
         const mapped: SessionAttendeeRow[] = (attendanceRes.data ?? []).map(
           (row) => ({
@@ -170,7 +187,15 @@ function SessionScanContent() {
     return () => {
       active = false;
     };
-  }, [configured, userId, isLead, sessionId, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    isManager,
+    canManageDomain,
+    sessionId,
+    reloadToken,
+  ]);
 
   const submitMemberCode = useCallback(
     async (rawCode: string, source: "camera" | "manual") => {
@@ -279,6 +304,12 @@ function SessionScanContent() {
             code: normalized,
             message: `No member found with ID "${normalized}".`,
           });
+        } else if (result === "wrong_domain") {
+          setBanner({
+            status: "wrong_domain",
+            code: normalized,
+            message: "This member is not in this team",
+          });
         } else if (result === "session_closed") {
           setBanner({
             status: "session_closed",
@@ -315,7 +346,15 @@ function SessionScanContent() {
 
   // Client-only dynamic import of html5-qrcode.
   useEffect(() => {
-    if (!configured || !userId || !isLead || !session || !session.is_open) {
+    if (
+      !configured ||
+      !userId ||
+      viewerStatus !== "active" ||
+      !isManager ||
+      !session ||
+      !session.is_open ||
+      !canManageDomain(session.domain)
+    ) {
       return;
     }
     if (!cameraActive) {
@@ -407,7 +446,9 @@ function SessionScanContent() {
   }, [
     configured,
     userId,
-    isLead,
+    viewerStatus,
+    isManager,
+    canManageDomain,
     session,
     cameraActive,
     cameraAttempt,
@@ -470,10 +511,12 @@ function SessionScanContent() {
   }
 
   const isLoading =
-    configured && (authLoading || (Boolean(userId) && isLead && loading));
+    configured &&
+    (authLoading ||
+      (Boolean(userId) && viewerStatus === "active" && isManager && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && !authLoading && authError && (
         <div
           role="alert"
@@ -484,9 +527,12 @@ function SessionScanContent() {
         </div>
       )}
 
-      {configured && !authLoading && !authError && userId && !isLead && (
-        <LeadsOnlyCard />
-      )}
+      {configured &&
+        !authLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        !isManager && <AccessDeniedCard />}
 
       {isLoading && (
         <div className="space-y-4" aria-label="Loading scanner">
@@ -495,7 +541,12 @@ function SessionScanContent() {
         </div>
       )}
 
-      {configured && !isLoading && !authError && userId && isLead && (
+      {configured &&
+        !isLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        isManager && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -509,9 +560,14 @@ function SessionScanContent() {
                 {session ? session.title : "QR Scanner"}
               </h1>
               {session && (
-                <p className="mt-0.5 text-xs text-stone-muted">
-                  {formatSessionDateTime(session.starts_at)}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
+                    {formatDomainLabel(session.domain, "Club-wide")}
+                  </span>
+                  <span className="text-xs text-stone-muted">
+                    {formatSessionDateTime(session.starts_at)}
+                  </span>
+                </div>
               )}
             </div>
 

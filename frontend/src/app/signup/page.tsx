@@ -16,7 +16,7 @@ export default function SignupPage() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [domain, setDomain] = useState<DomainValue>("web");
+  const [domain, setDomain] = useState<DomainValue>(DOMAIN_OPTIONS[0].value);
   const [password, setPassword] = useState("");
   const [checkingSession, setCheckingSession] = useState(configured);
   const [submitting, setSubmitting] = useState(false);

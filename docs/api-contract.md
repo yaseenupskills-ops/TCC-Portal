@@ -1,10 +1,11 @@
 # TCC Portal — API Contract (Supabase)
 
 This contract covers the backend surface used by the frontend:
-1. Auth + profiles
+1. Auth + profiles (roles, domains, approval flow — migration 005)
 2. Uploads + stars + leaderboard
 3. QR attendance (sessions + `mark_attendance`)
 4. Weekly tasks
+5. Member management RPCs + `audit_log`
 
 All calls use the Supabase client with the **publishable** key only:
 
@@ -25,13 +26,24 @@ from RLS). Secret key (`sb_secret_...`) is never used in frontend code.
 
 ## 1. Auth + profiles
 
+### Roles, domains, and statuses (migration 005)
+- `profiles.role`: `'president' | 'vice_president' | 'secretary' | 'treasurer' | 'lead' | 'co_lead' | 'member'`
+  - **Core team:** `president`, `vice_president`, `secretary`, `treasurer` — can manage all domains and view `audit_log`.
+  - **Managers:** Core team, `lead`, and `co_lead`. `lead` and `co_lead` can manage only their own domain; `co_lead` cannot remove members.
+  - Only `president` can assign `vice_president`, `secretary`, or `treasurer`.
+- `profiles.status`: `'pending' | 'active' | 'removed'`
+  - New signups start as `'pending'` until approved via `approve_member`.
+  - `'pending'` and `'removed'` users are blocked from using the portal.
+- `profiles.domain`: one of exactly:
+  `'Design Team'`, `'R&D Team'`, `'OLPR Team'`, `'Marketing Team'`, `'Media Team'`, `'Content Team'`, `'Technical Team'`.
+
 ### Sign up
 ```js
 const { data, error } = await supabase.auth.signUp({
   email,
   password,
   options: {
-    data: { full_name, domain }   // optional; e.g. domain: 'web' | 'ai' | 'cyber'
+    data: { full_name, domain }   // domain is one of the 7 exact team strings
   }
 })
 ```
@@ -41,8 +53,8 @@ const { data, error } = await supabase.auth.signUp({
 - Response shape: `data.user` (auth user); `data.session` may be null if email
   confirmations are on. Profile row exists after the trigger fires.
 - Error cases: invalid email, weak password, email already registered (`400`).
-- Note: role changes (`member`/`lead`/`admin`) happen only in the SQL Editor,
-  never from the app.
+- Role, status, and domain changes for other members happen only through the
+  RPC functions in section 5 below (never by updating `profiles` directly).
 
 ### Sign in / sign out / session
 ```js
@@ -57,7 +69,7 @@ const { data: { session } } = await supabase.auth.getSession()
 ```js
 const { data, error } = await supabase
   .from('profiles')
-  .select('id, member_code, full_name, email, domain, role, stars, created_at')
+  .select('id, member_code, full_name, email, domain, role, status, stars, created_at')
   .eq('id', authUid)   // auth.uid() equivalent on the client
   .single()
 ```
@@ -168,19 +180,19 @@ await supabase.from('uploads').delete().eq('id', uploadId)
 - Trigger `uploads_remove_stars`: `profiles.stars = greatest(stars - old.stars_awarded, 0)`.
 - RLS `uploads_delete`: owner or `public.is_lead()`.
 
-### Leaderboard (read-only view)
+### Leaderboard (active members)
 ```js
 const { data, error } = await supabase
-  .from('leaderboard')
+  .from('profiles')
   .select('id, member_code, full_name, domain, stars')
+  .eq('status', 'active')
+  .order('stars', { ascending: false })
+  .order('full_name', { ascending: true })
 ```
-- Tables/columns: `public.leaderboard` (`security_invoker = true` view over
-  `profiles`: `id, member_code, full_name, domain, stars`, ordered by
-  `stars desc, full_name asc`).
-- Response shape: array of rows.
-- Error cases: none for authenticated users.
+- Frontend filters by `status = 'active'` and offers domain filter tabs for all
+  7 teams plus **All teams**.
 
-### Manual star adjustment (leads only)
+### Manual star adjustment (managers only)
 ```js
 const { data, error } = await supabase.rpc('adjust_stars', {
   p_member_id: memberUuid,
@@ -188,10 +200,9 @@ const { data, error } = await supabase.rpc('adjust_stars', {
 })
 ```
 - Function `public.adjust_stars(p_member_id uuid, p_delta integer)` returns
-  `void`; `security definer`; checks `public.is_lead()`.
+  `void`; `security definer`; Core can adjust any member, Lead/Co-Lead can
+  adjust only members in their own domain.
 - Stars clamped at 0: `greatest(stars + p_delta, 0)`.
-- Error cases: `'Only leads can adjust stars'` exception when caller is not a
-  lead/admin.
 
 ---
 
@@ -202,34 +213,35 @@ A lead opens a session, scans codes, and the app calls `mark_attendance()`.
 Attendance is written **only** through this function — there is no INSERT
 policy on `attendance`.
 
-### Create a session (leads only)
+### Create a session (managers only)
 ```js
 const { data, error } = await supabase
   .from('sessions')
-  .insert({ title, starts_at, is_open: true, created_by: authUid })
-  .select()
+  .insert({ title, domain, is_open: true, created_by: authUid }) // domain: null for Club-wide (Core only)
+  .select('id, title, domain, starts_at, is_open, created_by')
   .single()
 ```
-- Tables/columns: `public.sessions (id, title, starts_at, is_open,
+- Tables/columns: `public.sessions (id, title, domain, starts_at, is_open,
   created_by references profiles(id))`.
-- RLS `sessions_write`: `public.is_lead()`.
-- Error cases: `42501` if not a lead/admin.
+- Core can create Club-wide (`domain: null`) or any of the 7 teams; Lead/Co-Lead
+  must use their own domain.
 
 ### List sessions
 ```js
 const { data, error } = await supabase
   .from('sessions')
-  .select('id, title, starts_at, is_open, created_by, created_at')
+  .select('id, title, domain, starts_at, is_open, created_by')
   .order('starts_at', { ascending: false })
 ```
-- RLS `sessions_read`: all authenticated.
+- Members see only Club-wide (`domain is null`) and their own domain's sessions.
+- Lead/Co-Lead manage only their own domain's sessions.
 
-### Close a session (leads only)
+### Close / reopen a session (managers only)
 ```js
 await supabase.from('sessions').update({ is_open: false }).eq('id', sessionId)
 ```
 
-### Mark attendance (leads only)
+### Mark attendance (managers only)
 ```js
 const { data, error } = await supabase.rpc('mark_attendance', {
   p_session_id: sessionUuid,
@@ -237,19 +249,15 @@ const { data, error } = await supabase.rpc('mark_attendance', {
 })
 ```
 - Function `public.mark_attendance(p_session_id uuid, p_member_code text)`
-  returns `text`; `security definer`; checks `public.is_lead()`.
-- Tables/columns: `public.sessions (id, is_open)`, `public.profiles
-  (member_code)`, `public.attendance (session_id, member_id, scanned_at,
-  scanned_by)` with `unique (session_id, member_id)`.
+  returns `text`; `security definer`.
 - Response shape: `data` is one of:
   - `'marked'` — attendance recorded
   - `'already_marked'` — member already scanned in this session (unique
     constraint, `ON CONFLICT DO NOTHING`)
+  - `'wrong_domain'` — member is not in the session's team
   - `'session_closed'` — session exists but `is_open = false`
   - `'session_not_found'` — no session with that id
   - `'member_not_found'` — no profile with that `member_code`
-- Error cases: `'Only leads can mark attendance'` exception when caller is not
-  a lead/admin.
 
 ---
 
@@ -327,6 +335,54 @@ const { data, error } = await supabase
   .select('id, status, submission_url, submission_note, submitted_at, task_id, member_id')
   .eq('member_id', myId)   // members see own; leads see all
 ```
+
+---
+
+## 5. Member management RPCs & audit log (migration 005)
+
+### Approve a pending (or removed) member (managers)
+```js
+const { error } = await supabase.rpc('approve_member', {
+  p_member: memberUuid
+})
+```
+- Core can approve anyone; Lead/Co-Lead can approve only members in their own domain.
+
+### Remove a member (Core or Lead only; Co-Lead cannot remove)
+```js
+const { error } = await supabase.rpc('remove_member', {
+  p_member: memberUuid
+})
+```
+
+### Change a member's domain (Core only)
+```js
+const { error } = await supabase.rpc('set_member_domain', {
+  p_member: memberUuid,
+  p_domain: 'Technical Team'   // one of the 7 exact team strings
+})
+```
+
+### Assign a role (Core only)
+```js
+const { error } = await supabase.rpc('assign_role', {
+  p_member: memberUuid,
+  p_role: 'lead',              // Core: vice_president | secretary | treasurer (President only)
+  p_domain: 'Technical Team'   // null when assigning a Core role
+})
+```
+- Any Core member can assign `lead`, `co_lead`, or `member`.
+- Only `president` can assign `vice_president`, `secretary`, or `treasurer`.
+
+### Read audit log (Core only)
+```js
+const { data, error } = await supabase
+  .from('audit_log')
+  .select('id, actor_id, target_id, action, details, created_at')
+  .order('created_at', { ascending: false })
+  .limit(100)
+```
+- Frontend batch-fetches actor and target display names from `profiles` by ID.
 
 ---
 
