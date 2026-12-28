@@ -54,7 +54,9 @@ export function normalizeStatus(value: unknown): MemberStatus {
   return "pending";
 }
 
-export function formatRoleLabel(role: ClubRole | string | null | undefined): string {
+export function formatRoleLabel(
+  role: ClubRole | string | null | undefined,
+): string {
   if (!role) return ROLE_LABELS.member;
   if (role in ROLE_LABELS) {
     return ROLE_LABELS[role as ClubRole];
@@ -62,20 +64,30 @@ export function formatRoleLabel(role: ClubRole | string | null | undefined): str
   return role;
 }
 
-export function getRoleBadgeClasses(role: ClubRole | string | null | undefined): string {
+/**
+ * Etched in Stone role badge styles:
+ * - President: gold filled
+ * - Other Core roles: gold outline
+ * - Lead: vermilion filled
+ * - Co-Lead: vermilion outline
+ * - Member: neutral
+ */
+export function getRoleBadgeClasses(
+  role: ClubRole | string | null | undefined,
+): string {
   switch (role) {
     case "president":
-      return "border-gold/80 bg-gold/20 text-gold";
+      return "border border-gold bg-gold text-gold-fg font-semibold";
     case "vice_president":
     case "secretary":
     case "treasurer":
-      return "border-gold/50 bg-vermilion/25 text-gold";
+      return "border border-gold-border bg-transparent text-gold-text";
     case "lead":
-      return "border-teal/70 bg-teal/25 text-stone-text";
+      return "border border-primary bg-primary text-primary-fg font-semibold";
     case "co_lead":
-      return "border-teal/50 bg-teal/15 text-stone-text";
+      return "border border-primary-border bg-transparent text-primary-text";
     default:
-      return "border-stone-border bg-stone-bg text-stone-muted";
+      return "border border-border-stone-strong bg-surface-2 text-text-secondary";
   }
 }
 
@@ -134,6 +146,8 @@ export function getAssignableRoles(
 export interface ViewerState {
   configured: boolean;
   userId: string | null;
+  fullName: string | null;
+  memberCode: string | null;
   role: ClubRole | null;
   domain: DomainName | string | null;
   status: MemberStatus | null;

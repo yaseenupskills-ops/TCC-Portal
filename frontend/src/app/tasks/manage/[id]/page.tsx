@@ -555,8 +555,8 @@ function ManageTaskDetailContent() {
                         </p>
                         <p className="text-[11px] text-stone-muted">Submitted</p>
                       </div>
-                      <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2.5">
-                        <p className="font-mono text-base font-semibold text-emerald-300 tabular-nums">
+                      <div className="rounded-xl border border-success-border bg-success-soft py-2.5">
+                        <p className="font-mono text-base font-semibold text-success-text tabular-nums">
                           {counts.done}
                         </p>
                         <p className="text-[11px] text-stone-muted">Done</p>
@@ -671,7 +671,7 @@ function ManageTaskDetailContent() {
                                         handleStatusChange(row, "done")
                                       }
                                       disabled={isBusy}
-                                      className="inline-flex min-h-8 items-center justify-center rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                                      className="inline-flex min-h-8 items-center justify-center rounded-lg border border-success-border bg-success-soft px-2.5 text-xs font-medium text-success-text transition hover:opacity-85 disabled:opacity-50"
                                     >
                                       {isBusy ? "..." : "Mark done"}
                                     </button>

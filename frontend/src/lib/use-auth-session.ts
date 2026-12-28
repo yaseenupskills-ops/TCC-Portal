@@ -18,14 +18,16 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 /**
- * Loads the current authenticated viewer's session, role, domain, and status.
- * Redirects to `/login` when signed out.
+ * Loads the current authenticated viewer's session, name, member code,
+ * role, domain, and approval status. Redirects to `/login` when signed out.
  */
 export function useViewer(): ViewerState {
   const router = useRouter();
   const configured = isSupabaseConfigured();
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [fullName, setFullName] = useState<string | null>(null);
+  const [memberCode, setMemberCode] = useState<string | null>(null);
   const [role, setRole] = useState<ClubRole | null>(null);
   const [domain, setDomain] = useState<string | null>(null);
   const [status, setStatus] = useState<MemberStatus | null>(null);
@@ -53,13 +55,15 @@ export function useViewer(): ViewerState {
         }
         const { data, error: profileError } = await supabase
           .from("profiles")
-          .select("role, domain, status")
+          .select("full_name, member_code, role, domain, status")
           .eq("id", uid)
           .maybeSingle();
 
         if (profileError) throw profileError;
         if (data) {
           return {
+            fullName: (data.full_name as string | null) ?? null,
+            memberCode: (data.member_code as string | null) ?? null,
             role: normalizeRole(data.role),
             domain: (data.domain as string | null) ?? null,
             status: normalizeStatus(data.status),
@@ -99,6 +103,8 @@ export function useViewer(): ViewerState {
           return;
         }
 
+        setFullName(loaded.fullName);
+        setMemberCode(loaded.memberCode);
         setRole(loaded.role);
         setDomain(loaded.domain);
         setStatus(loaded.status);
@@ -119,6 +125,8 @@ export function useViewer(): ViewerState {
       if (!active) return;
       if (!session) {
         setUserId(null);
+        setFullName(null);
+        setMemberCode(null);
         setRole(null);
         setDomain(null);
         setStatus(null);
@@ -148,6 +156,8 @@ export function useViewer(): ViewerState {
   return {
     configured,
     userId,
+    fullName,
+    memberCode,
     role,
     domain,
     status,

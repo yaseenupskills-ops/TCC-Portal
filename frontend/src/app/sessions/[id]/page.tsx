@@ -201,7 +201,7 @@ function SessionReportContent() {
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                       session.is_open
-                        ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                        ? "border-success-border bg-success-soft text-success-text"
                         : "border-stone-border bg-stone-bg text-stone-muted"
                     }`}
                   >

@@ -1,46 +1,290 @@
 @import "tailwindcss";
 
-:root {
-  --stone-bg: #1c1712;
-  --stone-surface: #251f19;
-  --stone-surface-elevated: #2e261f;
-  --stone-border: #3d332a;
-  --stone-text: #f3ece2;
-  --stone-muted: #b0a292;
-  --vermilion: #a8391f;
-  --vermilion-hover: #bd4427;
-  --gold: #c9a24b;
-  --teal: #1c6e68;
+/*
+ * TCC Portal — Semantic Colour System
+ * Dark and Light themes driven by [data-theme="dark" | "light"] on <html>.
+ * Zero gradients, zero glows, zero neon.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core surfaces */
+  --bg-app: #121212;
+  --surface-1: #1b1b1d;
+  --surface-2: #252528;
+  --surface-3: #2e2e33;
+  --border-stone: #2e2e33;
+  --border-stone-strong: #3d3d44;
+  --overlay-scrim: rgba(0, 0, 0, 0.72);
+
+  /* Text hierarchy */
+  --text-primary: #f2f0ec;
+  --text-secondary: #b4b0a8;
+  --text-muted: #9a968e;
+
+  /* Brand & semantic accents (AA-verified on dark surfaces) */
+  /* Primary button fill deepened slightly from #d9482b (4.28:1) to #c93f24 (4.98:1 AA with #ffffff) */
+  --primary: #c93f24;
+  --primary-hover: #d9482b;
+  --primary-fg: #ffffff;
+  --primary-text: #e05a3e;
+  --primary-soft: rgba(217, 72, 43, 0.16);
+  --primary-border: rgba(217, 72, 43, 0.45);
+
+  --gold: #d4a84b;
+  --gold-text: #d4a84b;
+  --gold-fg: #121212;
+  --gold-soft: rgba(212, 168, 75, 0.14);
+  --gold-border: rgba(212, 168, 75, 0.45);
+
+  --teal: #2fa39a;
+  --teal-text: #2fa39a;
+  --teal-soft: rgba(47, 163, 154, 0.15);
+  --teal-border: rgba(47, 163, 154, 0.45);
+
+  --success: #2fa39a;
+  --success-text: #2fa39a;
+  --success-soft: rgba(47, 163, 154, 0.15);
+  --success-border: rgba(47, 163, 154, 0.45);
+
+  --warning: #e0a43a;
+  --warning-text: #e0a43a;
+  --warning-soft: rgba(224, 164, 58, 0.14);
+  --warning-border: rgba(224, 164, 58, 0.45);
+
+  --danger: #e5534b;
+  --danger-text: #f07d76;
+  --danger-fg: #121212;
+  --danger-btn-bg: #c0392b;
+  --danger-btn-hover: #a83024;
+  --danger-soft: rgba(229, 83, 75, 0.15);
+  --danger-border: rgba(229, 83, 75, 0.45);
+
+  /* Domain accents — muted, distinct hues (dark variants, >= 5.5:1 AA on surface-1) */
+  --domain-design: #d97e6e;
+  --domain-design-soft: rgba(217, 126, 110, 0.16);
+  --domain-rnd: #7ea0cc;
+  --domain-rnd-soft: rgba(126, 160, 204, 0.16);
+  --domain-olpr: #c99d55;
+  --domain-olpr-soft: rgba(201, 157, 85, 0.16);
+  --domain-marketing: #b982a1;
+  --domain-marketing-soft: rgba(185, 130, 161, 0.16);
+  --domain-media: #8cb080;
+  --domain-media-soft: rgba(140, 176, 128, 0.16);
+  --domain-content: #d2a866;
+  --domain-content-soft: rgba(210, 168, 102, 0.16);
+  --domain-technical: #2fa39a;
+  --domain-technical-soft: rgba(47, 163, 154, 0.16);
+
+  /* Subtle elevation (no glow) */
+  --shadow-stone-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-stone-md: 0 4px 12px rgba(0, 0, 0, 0.32);
+  --shadow-stone-lg: 0 12px 28px rgba(0, 0, 0, 0.42);
+  --focus-ring: rgba(212, 168, 75, 0.75);
+
+  /* Backwards-compatible aliases */
+  --stone-bg: var(--bg-app);
+  --stone-surface: var(--surface-1);
+  --stone-surface-elevated: var(--surface-2);
+  --stone-border: var(--border-stone);
+  --stone-text: var(--text-primary);
+  --stone-muted: var(--text-secondary);
+  --vermilion: var(--primary);
+  --vermilion-hover: var(--primary-hover);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core surfaces */
+  --bg-app: #f7f3ec;
+  --surface-1: #ffffff;
+  --surface-2: #efe9dd;
+  --surface-3: #e6dfd0;
+  --border-stone: #e3dccd;
+  --border-stone-strong: #cfc6b4;
+  --overlay-scrim: rgba(29, 26, 22, 0.45);
+
+  /* Text hierarchy (muted deepened from #7a7165 to #686055 for 5.12:1 AA on surface-2) */
+  --text-primary: #1d1a16;
+  --text-secondary: #4d463d;
+  --text-muted: #686055;
+
+  /* Brand & semantic accents (AA-verified on light surfaces) */
+  --primary: #b3351b;
+  --primary-hover: #9a2c16;
+  --primary-fg: #ffffff;
+  --primary-text: #9e2d16;
+  --primary-soft: rgba(179, 53, 27, 0.1);
+  --primary-border: rgba(179, 53, 27, 0.38);
+
+  /* Gold fill #a87b12 (4.55:1 AA with #1d1a16 ink); text deepened to #835e06 (4.87:1 AA on surface-2) */
+  --gold: #a87b12;
+  --gold-text: #835e06;
+  --gold-fg: #1d1a16;
+  --gold-soft: rgba(168, 123, 18, 0.12);
+  --gold-border: rgba(168, 123, 18, 0.4);
+
+  --teal: #12766f;
+  --teal-text: #12766f;
+  --teal-soft: rgba(18, 118, 111, 0.1);
+  --teal-border: rgba(18, 118, 111, 0.38);
+
+  --success: #12766f;
+  --success-text: #12766f;
+  --success-soft: rgba(18, 118, 111, 0.1);
+  --success-border: rgba(18, 118, 111, 0.38);
+
+  --warning: #9a6700;
+  --warning-text: #855900;
+  --warning-soft: rgba(154, 103, 0, 0.11);
+  --warning-border: rgba(154, 103, 0, 0.38);
+
+  --danger: #b42318;
+  --danger-text: #a11f15;
+  --danger-fg: #ffffff;
+  --danger-btn-bg: #b42318;
+  --danger-btn-hover: #961d14;
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --danger-border: rgba(180, 35, 24, 0.36);
+
+  /* Domain accents — muted, distinct hues (light variants, >= 5.4:1 AA on surface-1) */
+  --domain-design: #9e4738;
+  --domain-design-soft: rgba(158, 71, 56, 0.11);
+  --domain-rnd: #3b5984;
+  --domain-rnd-soft: rgba(59, 89, 132, 0.11);
+  --domain-olpr: #7f5a18;
+  --domain-olpr-soft: rgba(127, 90, 24, 0.11);
+  --domain-marketing: #7c4163;
+  --domain-marketing-soft: rgba(124, 65, 99, 0.11);
+  --domain-media: #42643a;
+  --domain-media-soft: rgba(66, 100, 58, 0.11);
+  --domain-content: #855e1c;
+  --domain-content-soft: rgba(133, 94, 28, 0.11);
+  --domain-technical: #12766f;
+  --domain-technical-soft: rgba(18, 118, 111, 0.11);
+
+  /* Subtle elevation (no glow) */
+  --shadow-stone-sm: 0 1px 2px rgba(29, 26, 22, 0.06);
+  --shadow-stone-md: 0 4px 12px rgba(29, 26, 22, 0.07);
+  --shadow-stone-lg: 0 12px 28px rgba(29, 26, 22, 0.12);
+  --focus-ring: rgba(179, 53, 27, 0.65);
+
+  /* Backwards-compatible aliases */
+  --stone-bg: var(--bg-app);
+  --stone-surface: var(--surface-1);
+  --stone-surface-elevated: var(--surface-2);
+  --stone-border: var(--border-stone);
+  --stone-text: var(--text-primary);
+  --stone-muted: var(--text-secondary);
+  --vermilion: var(--primary);
+  --vermilion-hover: var(--primary-hover);
 }
 
 @theme inline {
-  --color-stone-bg: var(--stone-bg);
-  --color-stone-surface: var(--stone-surface);
-  --color-stone-surface-elevated: var(--stone-surface-elevated);
-  --color-stone-border: var(--stone-border);
-  --color-stone-text: var(--stone-text);
-  --color-stone-muted: var(--stone-muted);
-  --color-vermilion: var(--vermilion);
-  --color-vermilion-hover: var(--vermilion-hover);
+  /* Semantic palette */
+  --color-bg-app: var(--bg-app);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border-stone: var(--border-stone);
+  --color-border-stone-strong: var(--border-stone-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-border: var(--primary-border);
+
   --color-gold: var(--gold);
+  --color-gold-text: var(--gold-text);
+  --color-gold-fg: var(--gold-fg);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-border: var(--gold-border);
+
   --color-teal: var(--teal);
+  --color-teal-text: var(--teal-text);
+  --color-teal-soft: var(--teal-soft);
+  --color-teal-border: var(--teal-border);
+
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-amber: var(--warning);
+
+  --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-btn-bg: var(--danger-btn-bg);
+  --color-danger-btn-hover: var(--danger-btn-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+
+  --color-overlay: var(--overlay-scrim);
+
+  /* Existing alias tokens */
+  --color-stone-bg: var(--bg-app);
+  --color-stone-surface: var(--surface-1);
+  --color-stone-surface-elevated: var(--surface-2);
+  --color-stone-border: var(--border-stone);
+  --color-stone-text: var(--text-primary);
+  --color-stone-muted: var(--text-secondary);
+  --color-vermilion: var(--primary);
+  --color-vermilion-hover: var(--primary-hover);
+
+  /* Typography */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-tamil: var(--font-arima), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-control: 12px;
+  --radius-card: 16px;
+}
+
+html {
+  background-color: var(--bg-app);
 }
 
 body {
-  background-color: var(--stone-bg);
-  background-image:
-    radial-gradient(circle at top left, rgba(168, 57, 31, 0.14), transparent 42%),
-    radial-gradient(circle at bottom right, rgba(28, 110, 104, 0.14), transparent 42%);
-  color: var(--stone-text);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Dark stone native select option readability */
+/* Subtle 200ms page entrance */
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: page-fade-in 200ms ease-out both;
+}
+
+/* Native select readability across themes */
 select option {
-  background-color: #251f19;
-  color: #f3ece2;
+  background-color: var(--surface-1);
+  color: var(--text-primary);
 }
 
 /* Keep html5-qrcode video responsive inside mobile cards */
@@ -48,4 +292,22 @@ select option {
   width: 100% !important;
   height: auto !important;
   display: block;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

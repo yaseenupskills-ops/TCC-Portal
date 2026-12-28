@@ -435,7 +435,7 @@ export default function MembersPage() {
                   aria-pressed={showRemoved}
                   className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition ${
                     showRemoved
-                      ? "border-vermilion/70 bg-vermilion/20 text-red-200"
+                      ? "border-danger-border bg-danger-soft text-danger-text"
                       : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
                   }`}
                 >
@@ -579,7 +579,7 @@ export default function MembersPage() {
                                     </span>
                                   )}
                                   {isRemoved && (
-                                    <span className="inline-flex items-center rounded-full border border-vermilion/70 bg-vermilion/20 px-2 py-0.5 text-[11px] font-medium text-red-200">
+                                    <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger-text">
                                       Removed
                                     </span>
                                   )}
@@ -701,7 +701,7 @@ export default function MembersPage() {
                                     </span>
                                   )}
                                   {isRemoved && (
-                                    <span className="inline-flex items-center rounded-full border border-vermilion/70 bg-vermilion/20 px-2 py-0.5 text-[11px] font-medium text-red-200">
+                                    <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger-text">
                                       Removed
                                     </span>
                                   )}
@@ -804,7 +804,7 @@ export default function MembersPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="remove-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
         >
           <div className="w-full max-w-sm rounded-2xl border border-vermilion/70 bg-stone-surface p-6 shadow-2xl">
             <h2
@@ -850,7 +850,7 @@ export default function MembersPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="role-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
         >
           <div className="w-full max-w-sm rounded-2xl border border-gold/50 bg-stone-surface p-6 shadow-2xl">
             <h2

@@ -11,9 +11,32 @@ export const DOMAINS = [
 export type DomainName = (typeof DOMAINS)[number];
 
 /**
- * Convenience list kept compatible with existing `<select>` rendering.
- * Each option stores and displays the exact canonical team string.
+ * Semantic CSS variable references so domain accents switch automatically
+ * between Light and Dark themes without JS re-renders.
  */
+export const DOMAIN_ACCENTS: Record<DomainName, string> = {
+  "Design Team": "var(--domain-design)",
+  "R&D Team": "var(--domain-rnd)",
+  "OLPR Team": "var(--domain-olpr)",
+  "Marketing Team": "var(--domain-marketing)",
+  "Media Team": "var(--domain-media)",
+  "Content Team": "var(--domain-content)",
+  "Technical Team": "var(--domain-technical)",
+};
+
+export const DOMAIN_SOFT_ACCENTS: Record<DomainName, string> = {
+  "Design Team": "var(--domain-design-soft)",
+  "R&D Team": "var(--domain-rnd-soft)",
+  "OLPR Team": "var(--domain-olpr-soft)",
+  "Marketing Team": "var(--domain-marketing-soft)",
+  "Media Team": "var(--domain-media-soft)",
+  "Content Team": "var(--domain-content-soft)",
+  "Technical Team": "var(--domain-technical-soft)",
+};
+
+export const CORE_TEAM_ACCENT = "var(--gold)";
+export const CORE_TEAM_SOFT_ACCENT = "var(--gold-soft)";
+
 export const DOMAIN_OPTIONS = DOMAINS.map((name) => ({
   value: name,
   label: name,
@@ -34,4 +57,22 @@ export function formatDomainLabel(
 ): string {
   if (!domain || !domain.trim()) return emptyLabel;
   return domain;
+}
+
+export function getDomainAccent(
+  domain: string | null | undefined,
+  isCoreRole = false,
+): string {
+  if (isCoreRole) return CORE_TEAM_ACCENT;
+  if (isValidDomain(domain)) return DOMAIN_ACCENTS[domain];
+  return "var(--text-muted)";
+}
+
+export function getDomainSoftAccent(
+  domain: string | null | undefined,
+  isCoreRole = false,
+): string {
+  if (isCoreRole) return CORE_TEAM_SOFT_ACCENT;
+  if (isValidDomain(domain)) return DOMAIN_SOFT_ACCENTS[domain];
+  return "var(--surface-2)";
 }
