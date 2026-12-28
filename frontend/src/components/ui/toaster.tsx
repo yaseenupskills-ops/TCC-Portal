@@ -8,11 +8,11 @@ export function Toaster() {
       position="bottom-right"
       toastOptions={{
         style: {
-          background: "var(--surface-2)",
+          background: "var(--surface-1)",
           color: "var(--text-primary)",
-          border: "1px solid var(--border-stone-strong)",
+          border: "2px solid var(--border-stone-strong)",
           boxShadow: "var(--shadow-stone-lg)",
-          borderRadius: "12px",
+          borderRadius: "16px",
         },
         className: "font-sans text-sm",
       }}

@@ -12,7 +12,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const baseControlClasses =
-  "w-full rounded-xl border border-border-stone bg-bg-app text-sm text-text-primary placeholder:text-text-muted transition-colors duration-200 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-[14px] border-2 border-border-stone bg-surface-1 text-sm text-text-primary placeholder:text-text-muted transition-colors duration-150 focus:border-violet-solid focus:outline-none focus:ring-2 focus:ring-violet/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 interface FieldWrapperProps {
   id: string;

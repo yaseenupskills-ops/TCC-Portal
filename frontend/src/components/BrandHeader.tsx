@@ -6,22 +6,19 @@ interface BrandHeaderProps {
   className?: string;
 }
 
-/**
- * Etched geometric monogram mark — no glow, no temple/kolam imagery.
- */
 export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   const dims =
     size === "sm"
-      ? "h-8 w-8 rounded-lg text-xs"
+      ? "h-9 w-9 rounded-[12px] text-xs"
       : size === "lg"
-        ? "h-12 w-12 rounded-xl text-base"
-        : "h-10 w-10 rounded-xl text-sm";
+        ? "h-12 w-12 rounded-[16px] text-base"
+        : "h-10 w-10 rounded-[14px] text-sm";
 
   return (
     <div
       aria-hidden="true"
       className={cn(
-        "flex shrink-0 items-center justify-center border border-gold-border bg-surface-2 font-mono font-semibold tracking-tighter text-gold-text",
+        "flex shrink-0 items-center justify-center border-2 border-primary-bottom bg-primary font-heading font-extrabold tracking-tight text-white shadow-[0_2px_0_var(--primary-bottom)]",
         dims,
       )}
     >
@@ -47,7 +44,7 @@ export function BrandHeader({
     <div
       className={cn(
         compact
-          ? "flex items-center gap-3 min-w-0"
+          ? "flex items-center gap-2.5 min-w-0"
           : "flex flex-col items-center text-center gap-3",
         className,
       )}
@@ -56,7 +53,7 @@ export function BrandHeader({
       <div className={compact ? "min-w-0" : ""}>
         <p
           className={cn(
-            "font-semibold tracking-tight text-text-primary truncate",
+            "font-heading font-extrabold tracking-tight text-text-primary truncate",
             compact ? "text-sm leading-tight" : "text-2xl leading-tight",
           )}
         >
@@ -65,7 +62,7 @@ export function BrandHeader({
         <p
           lang="ta"
           className={cn(
-            "font-tamil text-gold/90 truncate",
+            "font-tamil font-semibold text-primary-text truncate",
             compact ? "text-[11px] leading-snug" : "mt-0.5 text-sm",
           )}
         >

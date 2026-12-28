@@ -25,11 +25,11 @@ export function PageHeader({
     >
       <div className="min-w-0">
         {italicAccent && (
-          <p className="font-display text-base italic text-gold">
+          <p className="font-heading text-xs font-bold uppercase tracking-widest text-primary-text">
             {italicAccent}
           </p>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-[30px] sm:leading-tight">
+        <h1 className="font-heading text-2xl font-extrabold tracking-tight text-text-primary sm:text-[32px] sm:leading-tight">
           {title}
         </h1>
         {subtitle && (

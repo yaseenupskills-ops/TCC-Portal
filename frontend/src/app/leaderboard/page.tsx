@@ -1,33 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, Star } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { StarIcon } from "@/components/StarIcon";
-import { TeamBadge } from "@/components/TeamBadge";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  DomainBadge,
+  EmptyState,
+  PageHeader,
+  Podium,
+  Skeleton,
+  TierBadge,
+} from "@/components/ui";
 import { DOMAINS } from "@/lib/domains";
 import { isCore } from "@/lib/roles";
 import { getSupabaseClient, type LeaderboardEntry } from "@/lib/supabase";
-import { useViewer } from "@/lib/use-auth-session";
 import { formatUploadError } from "@/lib/uploads";
+import { useViewer } from "@/lib/use-auth-session";
+import { cn } from "@/lib/utils";
 
 const LEADERBOARD_LIMIT = 50;
 
-function getRankClasses(rank: number): string {
-  if (rank === 1) {
-    return "border-gold/70 bg-gold/20 text-gold";
-  }
-  if (rank === 2) {
-    return "border-stone-text/40 bg-stone-text/10 text-stone-text";
-  }
-  if (rank === 3) {
-    return "border-vermilion/70 bg-vermilion/25 text-gold";
-  }
-  return "border-stone-border bg-stone-bg text-stone-muted";
-}
-
 export default function LeaderboardPage() {
   const viewer = useViewer();
-  const { configured, userId, loading: authLoading, error: authError } = viewer;
+  const {
+    configured,
+    userId,
+    status: viewerStatus,
+    loading: authLoading,
+    error: authError,
+  } = viewer;
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string>("all");
@@ -42,7 +48,7 @@ export default function LeaderboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || viewer.status !== "active") return;
+    if (!configured || !userId || viewerStatus !== "active") return;
 
     let active = true;
     const supabase = getSupabaseClient();
@@ -67,7 +73,7 @@ export default function LeaderboardPage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, viewer.status, reloadToken]);
+  }, [configured, userId, viewerStatus, reloadToken]);
 
   const filteredEntries = useMemo(() => {
     const list =
@@ -81,38 +87,34 @@ export default function LeaderboardPage() {
 
   const isLoading =
     configured &&
-    (authLoading || (Boolean(userId) && viewer.status === "active" && loading));
+    (authLoading || (Boolean(userId) && viewerStatus === "active" && loading));
   const currentUserRank =
     filteredEntries.findIndex((entry) => entry.id === userId) + 1;
 
   return (
     <AppShell disableLogout={authLoading} viewer={viewer}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
-            Leaderboard
-          </h1>
-          <p className="mt-0.5 text-sm text-stone-muted">
-            {selectedDomain === "all"
-              ? `Top ${LEADERBOARD_LIMIT} active TCC members ranked by stars.`
-              : `Top ${LEADERBOARD_LIMIT} active members in ${selectedDomain}.`}
-          </p>
-        </div>
+      <PageHeader
+        italicAccent="Rankings"
+        title="Leaderboard"
+        subtitle={
+          selectedDomain === "all"
+            ? `Top ${LEADERBOARD_LIMIT} active TCC members ranked by stars.`
+            : `Top ${LEADERBOARD_LIMIT} active members in ${selectedDomain}.`
+        }
+        actions={
+          currentUserRank > 0 && !isLoading ? (
+            <Badge variant="gold" className="px-3.5 py-1.5 text-sm tabular-nums">
+              Your rank: #{currentUserRank}
+            </Badge>
+          ) : undefined
+        }
+      />
 
-        {currentUserRank > 0 && !isLoading && (
-          <div className="inline-flex items-center gap-2 rounded-xl border border-gold/40 bg-vermilion/20 px-3 py-1.5 text-xs font-medium text-gold">
-            <span>Your rank</span>
-            <span className="font-mono text-sm font-semibold text-stone-text">
-              #{currentUserRank}
-            </span>
-          </div>
-        )}
-      </div>
-
+      {/* Pill domain filter tabs */}
       <div
         role="tablist"
         aria-label="Filter leaderboard by domain"
-        className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1"
+        className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1"
       >
         {(["all", ...DOMAINS] as const).map((domain) => {
           const active = selectedDomain === domain;
@@ -123,11 +125,12 @@ export default function LeaderboardPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setSelectedDomain(domain)}
-              className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
+              className={cn(
+                "min-h-10 shrink-0 rounded-full border-2 px-4 font-heading text-xs font-bold whitespace-nowrap transition-all duration-150 active:translate-y-[1px]",
                 active
-                  ? "border-gold/60 bg-vermilion/25 text-gold"
-                  : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
-              }`}
+                  ? "border-primary-bottom bg-primary text-white shadow-[0_2px_0_var(--primary-bottom)]"
+                  : "border-border-stone bg-surface-1 text-text-secondary hover:border-border-stone-strong hover:text-text-primary",
+              )}
             >
               {domain === "all" ? "All teams" : domain}
             </button>
@@ -136,122 +139,136 @@ export default function LeaderboardPage() {
       </div>
 
       {isLoading && (
-        <div className="space-y-2.5" aria-label="Loading leaderboard">
-          {[0, 1, 2, 3, 4].map((index) => (
-            <div
-              key={index}
-              className="h-16 animate-pulse rounded-xl border border-stone-border bg-stone-surface"
-            />
-          ))}
+        <div className="space-y-4" aria-label="Loading leaderboard">
+          <Skeleton className="h-56 rounded-[20px]" />
+          <Skeleton className="h-72 rounded-[20px]" />
         </div>
       )}
 
       {configured && !authLoading && (authError || error) && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-vermilion/60 bg-vermilion/15 p-5 text-sm text-stone-text"
-        >
-          <p className="font-semibold text-gold">Could not load leaderboard</p>
-          <p className="mt-1 leading-relaxed text-stone-text/90">
-            {authError ?? error}
-          </p>
-          {userId && (
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-vermilion px-4 text-sm font-medium text-stone-text transition hover:bg-vermilion-hover"
-            >
-              Try again
-            </button>
-          )}
-        </div>
+        <Card accentColor="var(--danger)">
+          <CardContent className="flex flex-col items-start gap-3 p-6">
+            <div className="flex items-center gap-2 text-danger-text">
+              <AlertCircle className="h-5 w-5" aria-hidden="true" />
+              <h2 className="font-heading text-base font-bold text-text-primary">
+                Could not load leaderboard
+              </h2>
+            </div>
+            <p className="text-sm text-text-secondary">{authError ?? error}</p>
+            {userId && (
+              <Button onClick={handleRetry} variant="secondary" size="sm">
+                Try again
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {configured && !isLoading && !authError && !error && userId && (
         <>
           {filteredEntries.length === 0 ? (
-            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-              <h2 className="text-lg font-semibold text-stone-text">
-                No active members found
-              </h2>
-              <p className="mt-1.5 text-sm text-stone-muted">
-                {selectedDomain === "all"
-                  ? "Once members are approved, rankings will appear here."
-                  : `No active members are currently in ${selectedDomain}.`}
-              </p>
-            </section>
+            <EmptyState
+              illustration="empty-leaderboard"
+              title="No active members here yet"
+              description={
+                selectedDomain === "all"
+                  ? "Once members are approved and upload work, they will climb the podium."
+                  : `No active members are currently in ${selectedDomain}.`
+              }
+            />
           ) : (
-            <section
-              aria-label="Member rankings"
-              className="overflow-hidden rounded-2xl border border-stone-border bg-stone-surface shadow-lg shadow-black/25"
-            >
-              <div className="hidden grid-cols-[3.5rem_1fr_9.5rem_5rem] items-center gap-3 border-b border-stone-border bg-stone-bg/60 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-stone-muted sm:grid">
-                <span>Rank</span>
-                <span>Member</span>
-                <span>Team</span>
-                <span className="text-right">Stars</span>
-              </div>
+            <div className="space-y-5">
+              {/* Top 3 podium */}
+              <Card className="px-4 pt-6 pb-0 sm:px-8">
+                <Podium
+                  entries={filteredEntries.slice(0, 3)}
+                  currentUserId={userId}
+                />
+              </Card>
 
-              <ol className="divide-y divide-stone-border/70">
-                {filteredEntries.map((entry, index) => {
-                  const rank = index + 1;
-                  const isCurrentUser = entry.id === userId;
+              {/* Full ranked list */}
+              <Card>
+                <ol
+                  className="divide-y-2 divide-border-stone"
+                  aria-label="Member rankings"
+                >
+                  {filteredEntries.map((entry, index) => {
+                    const rank = index + 1;
+                    const isMe = entry.id === userId;
 
-                  return (
-                    <li
-                      key={entry.id}
-                      aria-current={isCurrentUser ? "true" : undefined}
-                      className={`grid grid-cols-[2.75rem_1fr_auto] items-center gap-3 px-3.5 py-3.5 transition sm:grid-cols-[3.5rem_1fr_9.5rem_5rem] sm:px-4 ${
-                        isCurrentUser
-                          ? "bg-vermilion/20 ring-1 ring-inset ring-gold/40"
-                          : "hover:bg-stone-surface-elevated/60"
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border font-mono text-xs font-semibold tabular-nums sm:h-9 sm:w-9 sm:text-sm ${getRankClasses(
-                          rank,
-                        )}`}
+                    return (
+                      <li
+                        key={entry.id}
+                        aria-current={isMe ? "true" : undefined}
+                        className={cn(
+                          "flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors sm:px-5",
+                          isMe
+                            ? "bg-gold-soft"
+                            : "hover:bg-surface-2/60",
+                        )}
                       >
-                        {rank}
-                      </span>
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="truncate font-semibold text-stone-text">
-                            {entry.full_name}
-                          </span>
-                          {isCurrentUser && (
-                            <span className="inline-flex items-center rounded-full border border-gold/60 bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold">
-                              You
-                            </span>
+                        <span
+                          className={cn(
+                            "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 font-heading text-sm font-extrabold tabular-nums",
+                            rank === 1
+                              ? "border-gold-deep bg-gold text-[#1B1530]"
+                              : rank === 2
+                                ? "border-blue/40 bg-blue-soft text-blue-ink"
+                                : rank === 3
+                                  ? "border-orange/40 bg-orange-soft text-orange-ink"
+                                  : "border-border-stone bg-surface-2 text-text-secondary",
                           )}
+                        >
+                          {rank}
+                        </span>
+
+                        <Avatar
+                          name={entry.full_name}
+                          domain={entry.domain}
+                          role={entry.role}
+                          size="sm"
+                        />
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-heading text-sm font-bold text-text-primary">
+                              {entry.full_name}
+                            </span>
+                            {isMe && (
+                              <Badge variant="gold" className="px-2 py-0 text-[10px]">
+                                You
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-xs text-text-muted">
+                              {entry.member_code}
+                            </span>
+                            <DomainBadge
+                              role={entry.role}
+                              domain={entry.domain}
+                              className="px-2 py-0 text-[10px]"
+                            />
+                            <TierBadge
+                              stars={entry.stars}
+                              className="hidden px-2 py-0 text-[10px] sm:inline-flex"
+                            />
+                          </div>
                         </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs text-gold/90">
-                            {entry.member_code}
-                          </span>
-                          <TeamBadge
-                            role={entry.role}
-                            domain={entry.domain}
-                            className="px-2 py-0.5 text-[11px] sm:hidden"
+                        <div className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-gold-border bg-gold-soft px-3 py-1 font-heading text-sm font-extrabold text-gold-text tabular-nums">
+                          <Star
+                            className="h-3.5 w-3.5 fill-gold text-gold"
+                            aria-hidden="true"
                           />
+                          <span>{entry.stars}</span>
                         </div>
-                      </div>
-
-                      <div className="hidden sm:block">
-                        <TeamBadge role={entry.role} domain={entry.domain} />
-                      </div>
-
-                      <div className="flex items-center justify-end gap-1.5 text-right font-semibold tabular-nums text-stone-text">
-                        <StarIcon className="h-4 w-4 shrink-0 text-gold" />
-                        <span>{entry.stars}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Card>
+            </div>
           )}
         </>
       )}

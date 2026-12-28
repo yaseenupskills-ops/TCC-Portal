@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardCheck,
-  Clock,
   FolderOpen,
   Home,
   LayoutList,
@@ -15,6 +14,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   QrCode,
   ScrollText,
   Settings,
@@ -42,6 +42,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/dialog";
+import { Illustration } from "@/components/ui/illustrations";
 import { formatAuthError } from "@/lib/auth-errors";
 import {
   isCore as checkIsCore,
@@ -56,40 +57,95 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  chipClass: string;
   matchPrefix?: boolean;
 }
 
 const MEMBER_LINKS: readonly NavItem[] = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/profile", label: "Profile", icon: User },
-  { href: "/upload", label: "Upload", icon: Upload },
-  { href: "/uploads", label: "My uploads", icon: FolderOpen },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/attendance", label: "Attendance", icon: CalendarCheck },
-  { href: "/tasks", label: "Tasks", icon: CheckSquare, matchPrefix: false },
+  {
+    href: "/",
+    label: "Home",
+    icon: Home,
+    chipClass: "bg-primary-soft text-primary-text",
+  },
+  {
+    href: "/profile",
+    label: "Profile",
+    icon: User,
+    chipClass: "bg-violet-soft text-violet-ink",
+  },
+  {
+    href: "/upload",
+    label: "Upload",
+    icon: Upload,
+    chipClass: "bg-orange-soft text-orange-ink",
+  },
+  {
+    href: "/uploads",
+    label: "My uploads",
+    icon: FolderOpen,
+    chipClass: "bg-pink-soft text-pink-ink",
+  },
+  {
+    href: "/leaderboard",
+    label: "Leaderboard",
+    icon: Trophy,
+    chipClass: "bg-gold-soft text-gold-text",
+  },
+  {
+    href: "/attendance",
+    label: "Attendance",
+    icon: CalendarCheck,
+    chipClass: "bg-mint-soft text-mint-ink",
+  },
+  {
+    href: "/tasks",
+    label: "Tasks",
+    icon: CheckSquare,
+    chipClass: "bg-blue-soft text-blue-ink",
+    matchPrefix: false,
+  },
 ];
 
 const MANAGE_LINKS: readonly NavItem[] = [
-  { href: "/members", label: "Members", icon: Users, matchPrefix: true },
-  { href: "/review", label: "Review", icon: ClipboardCheck, matchPrefix: true },
-  { href: "/sessions", label: "Sessions", icon: QrCode, matchPrefix: true },
+  {
+    href: "/members",
+    label: "Members",
+    icon: Users,
+    chipClass: "bg-cyan-soft text-cyan-ink",
+    matchPrefix: true,
+  },
+  {
+    href: "/review",
+    label: "Review",
+    icon: ClipboardCheck,
+    chipClass: "bg-pink-soft text-pink-ink",
+    matchPrefix: true,
+  },
+  {
+    href: "/sessions",
+    label: "Sessions",
+    icon: QrCode,
+    chipClass: "bg-mint-soft text-mint-ink",
+    matchPrefix: true,
+  },
   {
     href: "/tasks/manage",
     label: "Manage tasks",
     icon: LayoutList,
+    chipClass: "bg-violet-soft text-violet-ink",
     matchPrefix: true,
   },
 ];
 
 const CLUB_LINKS: readonly NavItem[] = [
-  { href: "/audit", label: "Audit", icon: ScrollText, matchPrefix: true },
-];
-
-const MOBILE_PRIMARY_LINKS: readonly NavItem[] = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/upload", label: "Upload", icon: Upload },
-  { href: "/tasks", label: "Tasks", icon: CheckSquare, matchPrefix: false },
-  { href: "/profile", label: "Profile", icon: User },
+  {
+    href: "/audit",
+    label: "Audit",
+    icon: ScrollText,
+    chipClass: "bg-gold-soft text-gold-text",
+    matchPrefix: true,
+  },
 ];
 
 export interface AppShellViewer {
@@ -110,7 +166,7 @@ interface AppShellProps {
   viewer?: AppShellViewer;
 }
 
-function isLinkActive(normalizedPath: string, item: NavItem): boolean {
+function isLinkActive(normalizedPath: string, item: { href: string; matchPrefix?: boolean }): boolean {
   if (item.href === "/") {
     return normalizedPath === "/";
   }
@@ -161,28 +217,23 @@ export function AppShell({
     }
   }
 
-  // Polished split-layout status screens for pending / removed members
   if (status === "pending") {
     return (
-      <AuthSplitLayout>
-        <Card accentColor="var(--warning)" elevation={2}>
+      <AuthSplitLayout
+        panelColor="gold"
+        illustration={<Illustration name="pending-approval" className="h-52 w-56" />}
+      >
+        <Card accentColor="var(--gold)" elevation={2}>
           <CardContent className="p-7 text-center sm:p-8">
-            <div
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-warning-border bg-warning-soft text-warning-text"
-              aria-hidden="true"
-            >
-              <Clock className="h-5 w-5" />
+            <div className="mx-auto flex justify-center lg:hidden">
+              <Illustration name="pending-approval" className="h-28 w-32" />
             </div>
-            <h1 className="mt-5 text-2xl font-semibold tracking-tight text-text-primary">
+            <h1 className="mt-3 font-heading text-2xl font-extrabold tracking-tight text-text-primary">
               Waiting for approval
             </h1>
-            <p className="mt-2 font-display text-lg italic text-gold">
-              Your seat is being prepared
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-text-secondary">
-              Your account is created and awaiting review from your team lead or
-              the club core team. Once approved, you will have full access to
-              the portal.
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+              Your account is created and waiting for your team lead or the club
+              core team to approve it. Check back soon!
             </p>
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
               {viewer?.refresh && (
@@ -206,19 +257,19 @@ export function AppShell({
 
   if (status === "removed") {
     return (
-      <AuthSplitLayout>
+      <AuthSplitLayout panelColor="violet">
         <Card accentColor="var(--danger)" elevation={2}>
           <CardContent className="p-7 text-center sm:p-8">
             <div
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-danger-border bg-danger-soft text-danger-text"
+              className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-danger-border bg-danger-soft text-danger-text"
               aria-hidden="true"
             >
-              <ShieldX className="h-5 w-5" />
+              <ShieldX className="h-6 w-6" />
             </div>
-            <h1 className="mt-5 text-2xl font-semibold tracking-tight text-text-primary">
+            <h1 className="mt-4 font-heading text-2xl font-extrabold tracking-tight text-text-primary">
               Access removed
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-text-secondary">
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary">
               Your access has been removed. Contact the club core team.
             </p>
             <div className="mt-6 flex justify-center">
@@ -247,7 +298,7 @@ export function AppShell({
       label: "Member",
       items: MEMBER_LINKS.filter(
         (item) =>
-          !MOBILE_PRIMARY_LINKS.some((primary) => primary.href === item.href),
+          !["/", "/upload", "/tasks", "/profile"].includes(item.href),
       ),
     },
     ...(isManager ? [{ label: "Manage", items: MANAGE_LINKS }] : []),
@@ -260,24 +311,21 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-1 bg-bg-app">
-      {/* Desktop collapsible sidebar */}
+      {/* Desktop collapsible sidebar with coloured icon chips */}
       <aside
         aria-label="Sidebar navigation"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border-stone bg-surface-1 transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[76px]" : "w-[248px]",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r-2 border-border-stone bg-surface-1 transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[80px]" : "w-[258px]",
         )}
       >
         <div
           className={cn(
-            "flex h-16 items-center border-b border-border-stone px-4",
+            "flex h-16 items-center border-b-2 border-border-stone px-4",
             collapsed ? "justify-center" : "justify-between gap-2",
           )}
         >
-          <Link
-            href="/"
-            className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-          >
+          <Link href="/" className="min-w-0 rounded-xl">
             <BrandHeader compact collapsed={collapsed} />
           </Link>
           {!collapsed && (
@@ -285,7 +333,7 @@ export function AppShell({
               type="button"
               onClick={() => setCollapsed(true)}
               aria-label="Collapse sidebar"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-text-muted transition hover:bg-surface-2 hover:text-text-primary"
             >
               <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -298,7 +346,7 @@ export function AppShell({
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="Expand sidebar"
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg text-text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text-primary"
+              className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl border-2 border-border-stone bg-surface-2 text-text-primary hover:bg-surface-3"
             >
               <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -307,7 +355,7 @@ export function AppShell({
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
               {!collapsed && (
-                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+                <p className="px-2.5 pb-1 font-heading text-[11px] font-bold uppercase tracking-widest text-text-muted">
                   {group.label}
                 </p>
               )}
@@ -321,20 +369,24 @@ export function AppShell({
                     title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-10 items-center rounded-xl text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
-                      collapsed ? "justify-center px-0" : "gap-3 px-3",
+                      "flex min-h-11 items-center rounded-[14px] font-heading text-sm font-semibold transition-all duration-150",
+                      collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
                       active
-                        ? "border border-gold-border bg-surface-3 text-gold-text"
-                        : "border border-transparent text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+                        ? "border-2 border-primary-border bg-primary-soft text-primary-text shadow-[0_2px_0_var(--primary-border)]"
+                        : "border-2 border-transparent text-text-secondary hover:bg-surface-2 hover:text-text-primary",
                     )}
                   >
-                    <Icon
+                    <span
                       className={cn(
-                        "h-[18px] w-[18px] shrink-0",
-                        active ? "text-gold-text" : "text-text-muted",
+                        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
+                        active
+                          ? "bg-primary text-white"
+                          : item.chipClass,
                       )}
                       aria-hidden="true"
-                    />
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
@@ -344,7 +396,7 @@ export function AppShell({
         </nav>
 
         {/* Sidebar bottom user card */}
-        <div className="space-y-2.5 border-t border-border-stone p-3">
+        <div className="space-y-2.5 border-t-2 border-border-stone p-3">
           {collapsed ? (
             <div className="flex flex-col items-center gap-2">
               <ThemeToggle compact />
@@ -353,10 +405,10 @@ export function AppShell({
                 title="Settings"
                 aria-label="Account settings"
                 className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors",
+                  "inline-flex h-10 w-10 items-center justify-center rounded-[12px] border-2 transition",
                   normalizedPath === "/settings"
-                    ? "border-gold-border bg-surface-3 text-gold-text"
-                    : "border-transparent text-text-muted hover:bg-surface-2 hover:text-text-primary",
+                    ? "border-primary-border bg-primary-soft text-primary-text"
+                    : "border-border-stone bg-surface-2 text-text-secondary hover:text-text-primary",
                 )}
               >
                 <Settings className="h-4 w-4" aria-hidden="true" />
@@ -376,7 +428,7 @@ export function AppShell({
                   disabled={loggingOut || disableLogout}
                   aria-label="Log out"
                   title="Log out"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary disabled:opacity-50"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-[12px] border-2 border-border-stone bg-surface-2 text-text-secondary hover:border-danger-border hover:text-danger-text"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -385,10 +437,10 @@ export function AppShell({
           ) : (
             <>
               <ThemeToggle />
-              <div className="space-y-2.5 rounded-xl border border-border-stone bg-surface-2/70 p-3">
+              <div className="space-y-2.5 rounded-[16px] border-2 border-border-stone bg-surface-2 p-3">
                 <Link
                   href="/profile"
-                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  className="flex items-center gap-2.5 rounded-xl"
                 >
                   <Avatar
                     name={displayName}
@@ -397,11 +449,11 @@ export function AppShell({
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-text-primary">
+                    <p className="truncate font-heading text-sm font-bold text-text-primary">
                       {displayName}
                     </p>
                     {viewer?.role && (
-                      <div className="mt-1">
+                      <div className="mt-0.5">
                         <RoleBadge
                           role={viewer.role}
                           className="px-2 py-0 text-[10px]"
@@ -410,17 +462,16 @@ export function AppShell({
                     )}
                   </div>
                 </Link>
-                <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <Button
                     asChild
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
-                    className={cn(
-                      "w-full justify-start border",
+                    className={
                       normalizedPath === "/settings"
-                        ? "border-gold-border bg-surface-3 text-gold-text"
-                        : "border-border-stone text-text-secondary hover:text-text-primary",
-                    )}
+                        ? "border-primary-border text-primary-text"
+                        : undefined
+                    }
                   >
                     <Link href="/settings">
                       <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -430,12 +481,12 @@ export function AppShell({
                   {configured && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       onClick={handleLogout}
                       loading={loggingOut}
                       disabled={disableLogout}
-                      className="w-full justify-start border border-border-stone text-text-secondary hover:border-danger-border hover:bg-danger-soft hover:text-danger-text"
+                      className="hover:border-danger-border hover:bg-danger-soft hover:text-danger-text"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       Log out
@@ -451,11 +502,8 @@ export function AppShell({
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border-stone bg-surface-1/95 px-4 backdrop-blur-sm lg:hidden">
-          <Link
-            href="/"
-            className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-          >
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b-2 border-border-stone bg-surface-1 px-4 lg:hidden">
+          <Link href="/" className="min-w-0 rounded-xl">
             <BrandHeader compact />
           </Link>
           <Link href="/profile" aria-label="My profile">
@@ -468,7 +516,7 @@ export function AppShell({
           </Link>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10 lg:pt-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12 lg:pt-8">
           <div className="animate-page-in space-y-6">
             {!configured && <ConfigBanner />}
             {children}
@@ -476,48 +524,127 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile bottom nav: pill active indicator + prominent centre Upload button */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-stone bg-surface-1/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t-2 border-border-stone bg-surface-1 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {MOBILE_PRIMARY_LINKS.map((item) => {
-          const Icon = item.icon;
-          const active = isLinkActive(normalizedPath, item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/60",
-                active ? "text-gold" : "text-text-muted hover:text-text-primary",
-              )}
-            >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+        {/* Home */}
+        <Link
+          href="/"
+          aria-current={normalizedPath === "/" ? "page" : undefined}
+          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-heading font-bold"
+        >
+          <span
+            className={cn(
+              "inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors",
+              normalizedPath === "/"
+                ? "bg-primary-soft text-primary-text"
+                : "text-text-muted",
+            )}
+          >
+            <Home className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span
+            className={
+              normalizedPath === "/" ? "text-primary-text" : "text-text-muted"
+            }
+          >
+            Home
+          </span>
+        </Link>
 
+        {/* Tasks */}
+        <Link
+          href="/tasks"
+          aria-current={normalizedPath === "/tasks" ? "page" : undefined}
+          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-heading font-bold"
+        >
+          <span
+            className={cn(
+              "inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors",
+              normalizedPath === "/tasks"
+                ? "bg-blue-soft text-blue-ink"
+                : "text-text-muted",
+            )}
+          >
+            <CheckSquare className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span
+            className={
+              normalizedPath === "/tasks" ? "text-blue-ink" : "text-text-muted"
+            }
+          >
+            Tasks
+          </span>
+        </Link>
+
+        {/* Centre prominent Upload button */}
+        <div className="flex items-center justify-center">
+          <Link
+            href="/upload"
+            aria-label="Upload work or certificate"
+            aria-current={normalizedPath === "/upload" ? "page" : undefined}
+            className="inline-flex h-12 w-12 -translate-y-2 items-center justify-center rounded-[16px] border-2 border-primary border-b-[4px] border-b-[var(--primary-bottom)] bg-primary text-white transition active:translate-y-0 active:border-b-2"
+          >
+            <Plus className="h-6 w-6" strokeWidth={2.75} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* Profile */}
+        <Link
+          href="/profile"
+          aria-current={normalizedPath === "/profile" ? "page" : undefined}
+          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-heading font-bold"
+        >
+          <span
+            className={cn(
+              "inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors",
+              normalizedPath === "/profile"
+                ? "bg-violet-soft text-violet-ink"
+                : "text-text-muted",
+            )}
+          >
+            <User className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span
+            className={
+              normalizedPath === "/profile"
+                ? "text-violet-ink"
+                : "text-text-muted"
+            }
+          >
+            Profile
+          </span>
+        </Link>
+
+        {/* More sheet */}
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger asChild>
             <button
               type="button"
               aria-label="More navigation links"
-              className={cn(
-                "flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/60",
-                moreActive
-                  ? "text-gold"
-                  : "text-text-muted hover:text-text-primary",
-              )}
+              className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-heading font-bold"
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-              <span>More</span>
+              <span
+                className={cn(
+                  "inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors",
+                  moreActive
+                    ? "bg-gold-soft text-gold-text"
+                    : "text-text-muted",
+                )}
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span
+                className={moreActive ? "text-gold-text" : "text-text-muted"}
+              >
+                More
+              </span>
             </button>
           </SheetTrigger>
           <SheetContent side="bottom">
-            <div className="mb-4 flex items-center gap-3 border-b border-border-stone pb-4">
+            <div className="mb-4 flex items-center gap-3 border-b-2 border-border-stone pb-4">
               <Avatar
                 name={displayName}
                 domain={viewer?.domain}
@@ -525,7 +652,7 @@ export function AppShell({
                 size="md"
               />
               <div className="min-w-0 flex-1">
-                <SheetTitle className="truncate text-base">
+                <SheetTitle className="truncate font-heading text-base font-bold">
                   {displayName}
                 </SheetTitle>
                 <SheetDescription className="mt-1">
@@ -537,10 +664,10 @@ export function AppShell({
             <div className="space-y-5">
               {mobileMoreGroups.map((group) => (
                 <div key={group.label} className="space-y-1.5">
-                  <p className="px-2 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+                  <p className="px-2 font-heading text-[11px] font-bold uppercase tracking-widest text-text-muted">
                     {group.label}
                   </p>
-                  <div className="grid grid-cols-1 gap-1">
+                  <div className="grid grid-cols-1 gap-1.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = isLinkActive(normalizedPath, item);
@@ -550,19 +677,21 @@ export function AppShell({
                             href={item.href}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                              "flex min-h-11 items-center gap-3 rounded-[14px] border-2 px-3 font-heading text-sm font-semibold transition-colors",
                               active
-                                ? "border border-gold/30 bg-surface-3 text-gold"
-                                : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+                                ? "border-primary-border bg-primary-soft text-primary-text"
+                                : "border-transparent text-text-primary hover:bg-surface-2",
                             )}
                           >
-                            <Icon
+                            <span
                               className={cn(
-                                "h-4 w-4 shrink-0",
-                                active ? "text-gold" : "text-text-muted",
+                                "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
+                                active ? "bg-primary text-white" : item.chipClass,
                               )}
                               aria-hidden="true"
-                            />
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
                             <span>{item.label}</span>
                           </Link>
                         </SheetClose>
@@ -572,41 +701,28 @@ export function AppShell({
                 </div>
               ))}
 
-              <div className="space-y-2 border-t border-border-stone pt-3">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
-                  Account
-                </p>
+              <div className="space-y-2 border-t-2 border-border-stone pt-3">
                 <SheetClose asChild>
                   <Link
                     href="/settings"
-                    aria-current={normalizedPath === "/settings" ? "page" : undefined}
                     className={cn(
-                      "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                      "flex min-h-11 items-center gap-3 rounded-[14px] border-2 px-3 font-heading text-sm font-semibold",
                       normalizedPath === "/settings"
-                        ? "border border-gold-border bg-surface-3 text-gold-text"
-                        : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+                        ? "border-primary-border bg-primary-soft text-primary-text"
+                        : "border-transparent text-text-primary hover:bg-surface-2",
                     )}
                   >
-                    <Settings
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        normalizedPath === "/settings"
-                          ? "text-gold-text"
-                          : "text-text-muted",
-                      )}
-                      aria-hidden="true"
-                    />
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-secondary">
+                      <Settings className="h-4 w-4" aria-hidden="true" />
+                    </span>
                     <span>Settings</span>
                   </Link>
                 </SheetClose>
-                <p className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
-                  Theme
-                </p>
                 <ThemeToggle />
               </div>
 
               {configured && (
-                <div className="border-t border-border-stone pt-3">
+                <div className="border-t-2 border-border-stone pt-3">
                   <Button
                     type="button"
                     variant="secondary"

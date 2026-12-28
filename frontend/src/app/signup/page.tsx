@@ -139,6 +139,7 @@ export default function SignupPage() {
 
   return (
     <AuthSplitLayout
+      panelColor="violet"
       footer={
         !confirmationEmail ? (
           <>

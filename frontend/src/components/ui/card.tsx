@@ -2,15 +2,16 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  /** Optional muted hex hue rendered as a crisp thin top inlay bar. */
   accentColor?: string;
   elevation?: 1 | 2;
+  hoverLift?: boolean;
 }
 
 export function Card({
   className,
   accentColor,
   elevation = 1,
+  hoverLift = false,
   style,
   children,
   ...props
@@ -18,10 +19,11 @@ export function Card({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-border-stone",
+        "relative overflow-hidden rounded-[20px] border-2 border-border-stone bg-surface-1 transition-transform duration-200",
         elevation === 2
-          ? "bg-surface-2 shadow-[var(--shadow-stone-lg)]"
-          : "bg-surface-1 shadow-[var(--shadow-stone-md)]",
+          ? "shadow-[var(--shadow-stone-md)]"
+          : "shadow-[var(--shadow-stone-sm)]",
+        hoverLift && "hover:-translate-y-0.5 hover:border-border-stone-strong",
         className,
       )}
       style={style}
@@ -29,7 +31,7 @@ export function Card({
     >
       {accentColor && (
         <div
-          className="h-[3px] w-full"
+          className="h-1.5 w-full"
           style={{ backgroundColor: accentColor }}
           aria-hidden="true"
         />
@@ -58,7 +60,7 @@ export function CardTitle({
   return (
     <h2
       className={cn(
-        "text-base font-semibold tracking-tight text-text-primary",
+        "font-heading text-lg font-bold tracking-tight text-text-primary",
         className,
       )}
       {...props}
@@ -92,7 +94,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 border-t border-border-stone px-5 py-3.5 sm:px-6",
+        "flex items-center gap-2 border-t-2 border-border-stone px-5 py-3.5 sm:px-6",
         className,
       )}
       {...props}

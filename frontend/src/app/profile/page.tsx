@@ -19,12 +19,15 @@ import {
   CardContent,
   DomainBadge,
   PageHeader,
+  ProgressBar,
   RoleBadge,
   Skeleton,
-  StatCard,
+  StatTile,
+  TierBadge,
 } from "@/components/ui";
 import { formatAuthError } from "@/lib/auth-errors";
-import { getDomainAccent } from "@/lib/domains";
+import { getDomainAccent, getDomainOnSolidInk } from "@/lib/domains";
+import { getStarTier } from "@/lib/gamification";
 import { isCore } from "@/lib/roles";
 import { getSupabaseClient, type Profile } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
@@ -46,20 +49,14 @@ async function fetchProfileWithRetry(userId: string): Promise<Profile | null> {
     if (delay > 0) {
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
-
     const { data, error } = await supabase
       .from("profiles")
       .select(PROFILE_SELECT)
       .eq("id", userId)
       .maybeSingle();
 
-    if (error) {
-      throw error;
-    }
-
-    if (data) {
-      return data as Profile;
-    }
+    if (error) throw error;
+    if (data) return data as Profile;
   }
 
   return null;
@@ -162,14 +159,10 @@ export default function ProfilePage() {
     }
 
     load();
-
-    function handleFocus() {
-      load();
-    }
-    window.addEventListener("focus", handleFocus);
+    window.addEventListener("focus", load);
     return () => {
       active = false;
-      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("focus", load);
     };
   }, [configured, userId, viewerStatus, reloadToken]);
 
@@ -178,7 +171,7 @@ export default function ProfilePage() {
     try {
       await navigator.clipboard.writeText(profile.member_code);
       setCopied(true);
-      toast.success("Member ID copied");
+      toast.success("Member ID copied!");
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Could not copy member ID");
@@ -197,22 +190,25 @@ export default function ProfilePage() {
   return (
     <AppShell disableLogout={authLoading} viewer={viewer}>
       <PageHeader
-        italicAccent="Identity"
+        italicAccent="Digital Pass"
         title="Member ID Card"
-        subtitle="Your official Tamil Computing Club credentials and attendance QR."
+        subtitle="Your official Tamil Computing Club badge and attendance QR."
       />
 
       {isLoading && (
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]" aria-label="Loading profile">
+        <div
+          className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]"
+          aria-label="Loading profile"
+        >
           <div className="space-y-4">
-            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-72 rounded-[20px]" />
             <div className="grid grid-cols-3 gap-3">
-              <Skeleton className="h-24 rounded-2xl" />
-              <Skeleton className="h-24 rounded-2xl" />
-              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-28 rounded-[20px]" />
+              <Skeleton className="h-28 rounded-[20px]" />
+              <Skeleton className="h-28 rounded-[20px]" />
             </div>
           </div>
-          <Skeleton className="h-96 rounded-2xl" />
+          <Skeleton className="h-96 rounded-[20px]" />
         </div>
       )}
 
@@ -221,7 +217,7 @@ export default function ProfilePage() {
           <CardContent className="flex flex-col items-start gap-3 p-6">
             <div className="flex items-center gap-2 text-danger-text">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-text-primary">
+              <h2 className="font-heading text-base font-bold text-text-primary">
                 Could not load profile
               </h2>
             </div>
@@ -235,115 +231,142 @@ export default function ProfilePage() {
         </Card>
       )}
 
-      {configured && !isLoading && !authError && !error && profile && (
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
-          <div className="space-y-5">
-            {/* Carved stone Member ID card */}
-            <Card
-              accentColor={getDomainAccent(profile.domain, isCore(profile.role))}
-              elevation={2}
-              aria-label="Member ID card"
-            >
-              <CardContent className="p-6 sm:p-7">
-                <div className="flex items-center justify-between gap-3 border-b border-border-stone pb-4">
+      {configured && !isLoading && !authError && !error && profile && (() => {
+        const core = isCore(profile.role);
+        const bandColor = getDomainAccent(profile.domain, core);
+        const bandInk = getDomainOnSolidInk(profile.domain, core);
+        const tier = getStarTier(profile.stars);
+
+        return (
+          <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr] lg:items-start">
+            <div className="space-y-5">
+              {/* Colourful Member ID Card with bold domain colour band */}
+              <Card elevation={2} className="overflow-hidden" aria-label="Member ID card">
+                <div
+                  className="flex items-center justify-between px-6 py-4"
+                  style={{ backgroundColor: bandColor, color: bandInk }}
+                >
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-text-muted">
+                    <p className="font-heading text-[11px] font-bold uppercase tracking-[0.16em] opacity-90">
                       Tamil Computing Club
                     </p>
-                    <p lang="ta" className="font-tamil text-xs text-gold">
+                    <p lang="ta" className="font-tamil text-sm font-bold">
                       தமிழ் கணினி மன்றம்
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-text-muted">
-                    Member Card
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider opacity-90">
+                    Member Pass
                   </span>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center gap-4">
-                  <Avatar
-                    name={profile.full_name}
-                    domain={profile.domain}
-                    role={profile.role}
-                    size="lg"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="break-words text-2xl font-semibold tracking-tight text-text-primary">
-                      {profile.full_name}
-                    </h2>
-                    {profile.email && (
-                      <p className="mt-0.5 truncate text-sm text-text-secondary">
-                        {profile.email}
-                      </p>
-                    )}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <RoleBadge role={profile.role} />
-                      <DomainBadge
-                        role={profile.role}
-                        domain={profile.domain}
-                      />
+                <CardContent className="p-6 sm:p-7 space-y-6">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <Avatar
+                      name={profile.full_name}
+                      domain={profile.domain}
+                      role={profile.role}
+                      size="xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="break-words font-heading text-2xl font-extrabold tracking-tight text-text-primary">
+                        {profile.full_name}
+                      </h2>
+                      {profile.email && (
+                        <p className="mt-0.5 truncate text-sm text-text-secondary">
+                          {profile.email}
+                        </p>
+                      )}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <TierBadge stars={profile.stars} />
+                        <RoleBadge role={profile.role} />
+                        <DomainBadge
+                          role={profile.role}
+                          domain={profile.domain}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-stone bg-bg-app px-4 py-3.5">
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-widest text-text-muted">
-                      Member Code
-                    </p>
-                    <p className="mt-0.5 font-mono text-lg font-semibold tracking-wider text-gold tabular-nums sm:text-xl">
-                      {profile.member_code}
-                    </p>
+                  {/* Tier progress */}
+                  <div className="space-y-2 rounded-[16px] border-2 border-border-stone bg-surface-2 p-4">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-text-primary">
+                        {tier.nextLabel
+                          ? `${tier.label} → ${tier.nextLabel}`
+                          : "Platinum (max tier)"}
+                      </span>
+                      <span className="text-gold-text tabular-nums">
+                        {tier.nextStars
+                          ? `${profile.stars} / ${tier.nextStars} stars`
+                          : `${profile.stars} stars`}
+                      </span>
+                    </div>
+                    <ProgressBar
+                      value={tier.progressPercent}
+                      label="Tier progress"
+                      accentColor="var(--gold)"
+                    />
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleCopyCode}
-                    aria-label="Copy member code"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-teal-text" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        Copy
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
 
-            {/* Member stats */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <StatCard
-                label="Stars"
-                value={profile.stars}
-                icon={Star}
-                accent="gold"
-              />
-              <StatCard
-                label="Attendance"
-                value={`${attendancePct}%`}
-                icon={CalendarCheck}
-                accent="teal"
-                footnote={`${stats.attendedSessions}/${stats.totalSessions} sessions`}
-              />
-              <StatCard
-                label="Uploads"
-                value={stats.uploadsCount}
-                icon={FolderOpen}
-                accent="neutral"
-              />
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-border-stone bg-bg-app px-4 py-3.5">
+                    <div>
+                      <p className="font-heading text-[11px] font-bold uppercase tracking-widest text-text-muted">
+                        Member ID
+                      </p>
+                      <p className="mt-0.5 font-mono text-lg font-extrabold tracking-wider text-text-primary tabular-nums sm:text-xl">
+                        {profile.member_code}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleCopyCode}
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-mint-ink" aria-hidden="true" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          Copy ID
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <StatTile
+                  label="Stars"
+                  value={profile.stars}
+                  icon={Star}
+                  color="gold"
+                />
+                <StatTile
+                  label="Attendance"
+                  value={attendancePct}
+                  suffix="%"
+                  icon={CalendarCheck}
+                  color="mint"
+                  footnote={`${stats.attendedSessions}/${stats.totalSessions} sessions`}
+                />
+                <StatTile
+                  label="Uploads"
+                  value={stats.uploadsCount}
+                  icon={FolderOpen}
+                  color="violet"
+                />
+              </div>
             </div>
-          </div>
 
-          <MemberQrCard memberCode={profile.member_code} />
-        </div>
-      )}
+            <MemberQrCard memberCode={profile.member_code} />
+          </div>
+        );
+      })()}
     </AppShell>
   );
 }

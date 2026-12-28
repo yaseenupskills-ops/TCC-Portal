@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
+import { EmptyState } from "@/components/ui";
 import { formatDomainLabel } from "@/lib/domains";
 import {
   getSupabaseClient,
@@ -301,18 +302,19 @@ export default function MyTasksPage() {
       {configured && !isLoading && !authError && !error && userId && (
         <>
           {visibleAssignments.length === 0 ? (
-            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-              <h2 className="text-lg font-semibold text-stone-text">
-                {showEarlier
+            <EmptyState
+              illustration="no-tasks"
+              title={
+                showEarlier
                   ? "No tasks assigned yet"
-                  : "No tasks for this week"}
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-sm text-stone-muted">
-                {earlierCount > 0 && !showEarlier
+                  : "No tasks for this week"
+              }
+              description={
+                earlierCount > 0 && !showEarlier
                   ? "You are all clear this week. Toggle earlier weeks to view past tasks."
-                  : "When a lead assigns you a weekly task, it will appear on this board."}
-              </p>
-            </section>
+                  : "When a lead assigns you a weekly task, it will appear on this board."
+              }
+            />
           ) : (
             <div className="grid gap-5 md:grid-cols-3 md:items-start">
               {SECTIONS.map((section) => {

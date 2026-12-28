@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
 import { EditSessionDialog } from "@/components/EditSessionDialog";
-import { Badge } from "@/components/ui";
+import { Badge, EmptyState } from "@/components/ui";
 import {
   formatAttendanceError,
   formatSessionDateTime,
@@ -429,15 +429,11 @@ export default function SessionsPage() {
               </button>
             </div>
           ) : sessions.length === 0 ? (
-            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-              <h2 className="text-lg font-semibold text-stone-text">
-                No sessions yet
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-sm text-stone-muted">
-                Create your first session above to start scanning member QR
-                codes.
-              </p>
-            </section>
+            <EmptyState
+              illustration="no-sessions"
+              title="No sessions yet"
+              description="Create your first session above to start scanning member QR codes."
+            />
           ) : (
             <ul className="space-y-3" aria-label="Sessions list">
               {sessions.map((session) => {
