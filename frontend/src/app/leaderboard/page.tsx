@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
-import { formatDomainLabel } from "@/lib/domains";
+import { TeamBadge } from "@/components/TeamBadge";
+import { DOMAINS } from "@/lib/domains";
+import { isCore } from "@/lib/roles";
 import { getSupabaseClient, type LeaderboardEntry } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 import { formatUploadError } from "@/lib/uploads";
 
 const LEADERBOARD_LIMIT = 50;
@@ -24,13 +26,13 @@ function getRankClasses(rank: number): string {
 }
 
 export default function LeaderboardPage() {
-  const { configured, userId, isLead, loading: authLoading, error: authError } =
-    useAuthSession();
+  const viewer = useViewer();
+  const { configured, userId, loading: authLoading, error: authError } = viewer;
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [selectedDomain, setSelectedDomain] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [reloadToken, setReloadToken] = useState(0);
 
   const handleRetry = useCallback(() => {
@@ -40,15 +42,17 @@ export default function LeaderboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId) return;
+    if (!configured || !userId || viewer.status !== "active") return;
 
     let active = true;
     const supabase = getSupabaseClient();
 
     supabase
-      .from("leaderboard")
-      .select("id, member_code, full_name, domain, stars")
-      .limit(LEADERBOARD_LIMIT)
+      .from("profiles")
+      .select("id, member_code, full_name, domain, role, stars")
+      .eq("status", "active")
+      .order("stars", { ascending: false })
+      .order("full_name", { ascending: true })
       .then(({ data, error: queryError }) => {
         if (!active) return;
         if (queryError) {
@@ -63,20 +67,35 @@ export default function LeaderboardPage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, reloadToken]);
+  }, [configured, userId, viewer.status, reloadToken]);
 
-  const isLoading = configured && (authLoading || (Boolean(userId) && loading));
-  const currentUserRank = entries.findIndex((entry) => entry.id === userId) + 1;
+  const filteredEntries = useMemo(() => {
+    const list =
+      selectedDomain === "all"
+        ? entries
+        : entries.filter(
+            (entry) => !isCore(entry.role) && entry.domain === selectedDomain,
+          );
+    return list.slice(0, LEADERBOARD_LIMIT);
+  }, [entries, selectedDomain]);
+
+  const isLoading =
+    configured &&
+    (authLoading || (Boolean(userId) && viewer.status === "active" && loading));
+  const currentUserRank =
+    filteredEntries.findIndex((entry) => entry.id === userId) + 1;
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
             Leaderboard
           </h1>
           <p className="mt-0.5 text-sm text-stone-muted">
-            Top {LEADERBOARD_LIMIT} TCC members ranked by stars.
+            {selectedDomain === "all"
+              ? `Top ${LEADERBOARD_LIMIT} active TCC members ranked by stars.`
+              : `Top ${LEADERBOARD_LIMIT} active members in ${selectedDomain}.`}
           </p>
         </div>
 
@@ -88,6 +107,32 @@ export default function LeaderboardPage() {
             </span>
           </div>
         )}
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Filter leaderboard by domain"
+        className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1"
+      >
+        {(["all", ...DOMAINS] as const).map((domain) => {
+          const active = selectedDomain === domain;
+          return (
+            <button
+              key={domain}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelectedDomain(domain)}
+              className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 ${
+                active
+                  ? "border-gold/60 bg-vermilion/25 text-gold"
+                  : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
+              }`}
+            >
+              {domain === "all" ? "All teams" : domain}
+            </button>
+          );
+        })}
       </div>
 
       {isLoading && (
@@ -124,13 +169,15 @@ export default function LeaderboardPage() {
 
       {configured && !isLoading && !authError && !error && userId && (
         <>
-          {entries.length === 0 ? (
+          {filteredEntries.length === 0 ? (
             <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
               <h2 className="text-lg font-semibold text-stone-text">
-                No members on the leaderboard yet
+                No active members found
               </h2>
               <p className="mt-1.5 text-sm text-stone-muted">
-                Once members sign up and upload work, rankings will appear here.
+                {selectedDomain === "all"
+                  ? "Once members are approved, rankings will appear here."
+                  : `No active members are currently in ${selectedDomain}.`}
               </p>
             </section>
           ) : (
@@ -138,15 +185,15 @@ export default function LeaderboardPage() {
               aria-label="Member rankings"
               className="overflow-hidden rounded-2xl border border-stone-border bg-stone-surface shadow-lg shadow-black/25"
             >
-              <div className="hidden grid-cols-[3.5rem_1fr_7.5rem_5rem] items-center gap-3 border-b border-stone-border bg-stone-bg/60 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-stone-muted sm:grid">
+              <div className="hidden grid-cols-[3.5rem_1fr_9.5rem_5rem] items-center gap-3 border-b border-stone-border bg-stone-bg/60 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-stone-muted sm:grid">
                 <span>Rank</span>
                 <span>Member</span>
-                <span>Domain</span>
+                <span>Team</span>
                 <span className="text-right">Stars</span>
               </div>
 
               <ol className="divide-y divide-stone-border/70">
-                {entries.map((entry, index) => {
+                {filteredEntries.map((entry, index) => {
                   const rank = index + 1;
                   const isCurrentUser = entry.id === userId;
 
@@ -154,7 +201,7 @@ export default function LeaderboardPage() {
                     <li
                       key={entry.id}
                       aria-current={isCurrentUser ? "true" : undefined}
-                      className={`grid grid-cols-[2.75rem_1fr_auto] items-center gap-3 px-3.5 py-3.5 transition sm:grid-cols-[3.5rem_1fr_7.5rem_5rem] sm:px-4 ${
+                      className={`grid grid-cols-[2.75rem_1fr_auto] items-center gap-3 px-3.5 py-3.5 transition sm:grid-cols-[3.5rem_1fr_9.5rem_5rem] sm:px-4 ${
                         isCurrentUser
                           ? "bg-vermilion/20 ring-1 ring-inset ring-gold/40"
                           : "hover:bg-stone-surface-elevated/60"
@@ -184,18 +231,16 @@ export default function LeaderboardPage() {
                           <span className="font-mono text-xs text-gold/90">
                             {entry.member_code}
                           </span>
-                          {entry.domain && (
-                            <span className="inline-flex items-center rounded-full border border-teal/50 bg-teal/20 px-2 py-0.5 text-[11px] font-medium text-stone-text sm:hidden">
-                              {formatDomainLabel(entry.domain)}
-                            </span>
-                          )}
+                          <TeamBadge
+                            role={entry.role}
+                            domain={entry.domain}
+                            className="px-2 py-0.5 text-[11px] sm:hidden"
+                          />
                         </div>
                       </div>
 
                       <div className="hidden sm:block">
-                        <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                          {formatDomainLabel(entry.domain)}
-                        </span>
+                        <TeamBadge role={entry.role} domain={entry.domain} />
                       </div>
 
                       <div className="flex items-center justify-end gap-1.5 text-right font-semibold tabular-nums text-stone-text">

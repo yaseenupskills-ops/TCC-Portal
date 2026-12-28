@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { MemberQrCard } from "@/components/MemberQrCard";
 import { StarIcon } from "@/components/StarIcon";
+import { TeamBadge } from "@/components/TeamBadge";
 import { formatAuthError } from "@/lib/auth-errors";
-import { formatDomainLabel } from "@/lib/domains";
+import { formatRoleLabel, getRoleBadgeClasses } from "@/lib/roles";
 import { getSupabaseClient, type Profile } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 const PROFILE_SELECT =
-  "id, member_code, full_name, email, domain, role, stars, created_at";
+  "id, member_code, full_name, email, domain, role, status, stars, created_at";
 
 async function fetchProfileWithRetry(userId: string): Promise<Profile | null> {
   const supabase = getSupabaseClient();
@@ -40,8 +41,8 @@ async function fetchProfileWithRetry(userId: string): Promise<Profile | null> {
 }
 
 export default function ProfilePage() {
-  const { configured, userId, isLead, loading: authLoading, error: authError } =
-    useAuthSession();
+  const viewer = useViewer();
+  const { configured, userId, loading: authLoading, error: authError } = viewer;
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +96,7 @@ export default function ProfilePage() {
   const isLoading = configured && (authLoading || (Boolean(userId) && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {isLoading && (
         <div
           className="grid gap-5 sm:grid-cols-2"
@@ -143,9 +144,20 @@ export default function ProfilePage() {
                 </h1>
               </div>
 
-              <span className="inline-flex shrink-0 items-center rounded-full border border-teal/60 bg-teal/20 px-3 py-1 text-xs font-medium text-stone-text">
-                {formatDomainLabel(profile.domain)}
-              </span>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${getRoleBadgeClasses(
+                    profile.role,
+                  )}`}
+                >
+                  {formatRoleLabel(profile.role)}
+                </span>
+                <TeamBadge
+                  role={profile.role}
+                  domain={profile.domain}
+                  className="px-3 py-1"
+                />
+              </div>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">

@@ -20,7 +20,7 @@ import {
   unwrapTaskEmbed,
   validateSubmissionUrl,
 } from "@/lib/tasks";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 const SECTIONS: readonly {
   status: TaskStatus;
@@ -45,13 +45,14 @@ const SECTIONS: readonly {
 ];
 
 export default function MyTasksPage() {
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [currentWeekStart, setCurrentWeekStart] = useState<string>("");
   const [nowMs, setNowMs] = useState<number>(0);
@@ -77,7 +78,7 @@ export default function MyTasksPage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId) return;
+    if (!configured || !userId || viewerStatus !== "active") return;
 
     let active = true;
     const supabase = getSupabaseClient();
@@ -125,7 +126,7 @@ export default function MyTasksPage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, reloadToken]);
+  }, [configured, userId, viewerStatus, reloadToken]);
 
   const visibleAssignments = useMemo(() => {
     if (showEarlier || !currentWeekStart) return assignments;
@@ -218,7 +219,7 @@ export default function MyTasksPage() {
   const isLoading = configured && (authLoading || (Boolean(userId) && loading));
 
   return (
-    <AppShell maxWidth="4xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">

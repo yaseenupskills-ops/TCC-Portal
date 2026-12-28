@@ -3,8 +3,8 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
-import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
 import {
   buildAttendanceCsv,
   buildAttendanceCsvFilename,
@@ -18,19 +18,22 @@ import {
   type SessionAttendeeRow,
   type SessionItem,
 } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 function SessionReportContent() {
   const params = useParams<{ id: string }>();
   const sessionId = typeof params?.id === "string" ? params.id : "";
 
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    isManager,
+    canManageDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [session, setSession] = useState<SessionItem | null>(null);
   const [attendees, setAttendees] = useState<SessionAttendeeRow[]>([]);
@@ -45,7 +48,15 @@ function SessionReportContent() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || !isLead || !sessionId) return;
+    if (
+      !configured ||
+      !userId ||
+      viewerStatus !== "active" ||
+      !isManager ||
+      !sessionId
+    ) {
+      return;
+    }
 
     let active = true;
     const supabase = getSupabaseClient();
@@ -55,7 +66,7 @@ function SessionReportContent() {
         const [sessionRes, attendanceRes] = await Promise.all([
           supabase
             .from("sessions")
-            .select("id, title, starts_at, is_open, created_by")
+            .select("id, title, domain, starts_at, is_open, created_by")
             .eq("id", sessionId)
             .maybeSingle(),
           supabase
@@ -77,11 +88,19 @@ function SessionReportContent() {
           setSession(null);
           return;
         }
+
+        const loadedSession = sessionRes.data as SessionItem;
+        setSession(loadedSession);
+
+        if (!canManageDomain(loadedSession.domain)) {
+          setError("This session belongs to another team.");
+          return;
+        }
+
         if (attendanceRes.error) {
           throw attendanceRes.error;
         }
 
-        setSession(sessionRes.data as SessionItem);
         setAttendees(
           (attendanceRes.data ?? []).map((row) => ({
             id: row.id as string,
@@ -104,7 +123,15 @@ function SessionReportContent() {
     return () => {
       active = false;
     };
-  }, [configured, userId, isLead, sessionId, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    isManager,
+    canManageDomain,
+    sessionId,
+    reloadToken,
+  ]);
 
   function handleDownloadCsv() {
     if (!session) return;
@@ -121,10 +148,12 @@ function SessionReportContent() {
   }
 
   const isLoading =
-    configured && (authLoading || (Boolean(userId) && isLead && loading));
+    configured &&
+    (authLoading ||
+      (Boolean(userId) && viewerStatus === "active" && isManager && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && !authLoading && authError && (
         <div
           role="alert"
@@ -135,9 +164,12 @@ function SessionReportContent() {
         </div>
       )}
 
-      {configured && !authLoading && !authError && userId && !isLead && (
-        <LeadsOnlyCard />
-      )}
+      {configured &&
+        !authLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        !isManager && <AccessDeniedCard />}
 
       {isLoading && (
         <div className="space-y-4" aria-label="Loading report">
@@ -146,7 +178,12 @@ function SessionReportContent() {
         </div>
       )}
 
-      {configured && !isLoading && !authError && userId && isLead && (
+      {configured &&
+        !isLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        isManager && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -169,6 +206,9 @@ function SessionReportContent() {
                     }`}
                   >
                     {session.is_open ? "Open" : "Closed"}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
+                    {formatDomainLabel(session.domain, "Club-wide")}
                   </span>
                   <span className="text-xs text-stone-muted">
                     {formatSessionDateTime(session.starts_at)}

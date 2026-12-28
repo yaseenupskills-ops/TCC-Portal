@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
-import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
-import { DOMAIN_OPTIONS, formatDomainLabel, type DomainValue } from "@/lib/domains";
+import { DOMAINS, formatDomainLabel, type DomainName } from "@/lib/domains";
 import {
   getSupabaseClient,
   type AssigneeProfile,
@@ -18,9 +18,9 @@ import {
   fromDatetimeLocalValue,
   getCurrentWeekStartUtc,
 } from "@/lib/tasks";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
-type AudienceMode = "all" | "domain" | "picked";
+type AudienceMode = "all" | "picked";
 
 interface TaskCounts {
   pending: number;
@@ -46,16 +46,19 @@ function countStatuses(embed: unknown): TaskCounts {
 }
 
 export default function ManageTasksPage() {
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    isCore,
+    isManager,
+    domain: viewerDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [currentWeekStart, setCurrentWeekStart] = useState<string>("");
-
   const [tasks, setTasks] = useState<TaskWithCounts[]>([]);
   const [profiles, setProfiles] = useState<AssigneeProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,16 +69,17 @@ export default function ManageTasksPage() {
   // Create form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [domain, setDomain] = useState<"" | DomainValue>("");
+  const [selectedDomain, setSelectedDomain] = useState<"" | DomainName>("");
   const [deadlineLocal, setDeadlineLocal] = useState("");
   const [audienceMode, setAudienceMode] = useState<AudienceMode>("all");
-  const [audienceDomain, setAudienceDomain] = useState<DomainValue>("web");
   const [searchQuery, setSearchQuery] = useState("");
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
 
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const effectiveDomain = isCore ? selectedDomain || null : viewerDomain ?? null;
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -84,25 +88,44 @@ export default function ManageTasksPage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || !isLead) return;
+    if (!configured || !userId || viewerStatus !== "active" || !isManager) {
+      return;
+    }
 
     let active = true;
     const supabase = getSupabaseClient();
 
     async function load() {
       try {
+        let tasksQuery = supabase
+          .from("tasks")
+          .select(
+            "id, title, description, domain, deadline, week_start, created_by, created_at, task_assignments(status)",
+          )
+          .order("week_start", { ascending: false })
+          .order("created_at", { ascending: false });
+
+        let profilesQuery = supabase
+          .from("profiles")
+          .select("id, member_code, full_name, domain, role, status")
+          .eq("status", "active")
+          .order("full_name", { ascending: true });
+
+        if (!isCore) {
+          if (!viewerDomain) {
+            setTasks([]);
+            setProfiles([]);
+            setError("Your profile has no assigned team domain yet.");
+            setLoading(false);
+            return;
+          }
+          tasksQuery = tasksQuery.eq("domain", viewerDomain);
+          profilesQuery = profilesQuery.eq("domain", viewerDomain);
+        }
+
         const [tasksRes, profilesRes] = await Promise.all([
-          supabase
-            .from("tasks")
-            .select(
-              "id, title, description, domain, deadline, week_start, created_by, created_at, task_assignments(status)",
-            )
-            .order("week_start", { ascending: false })
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("profiles")
-            .select("id, member_code, full_name, domain, role")
-            .order("full_name", { ascending: true }),
+          tasksQuery,
+          profilesQuery,
         ]);
 
         if (!active) return;
@@ -142,36 +165,39 @@ export default function ManageTasksPage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, isLead, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    isManager,
+    isCore,
+    viewerDomain,
+    reloadToken,
+  ]);
+
+  // Only active members eligible for the task's domain (all active for club-wide).
+  const eligibleProfiles = useMemo(() => {
+    if (!effectiveDomain) return profiles;
+    return profiles.filter((profile) => profile.domain === effectiveDomain);
+  }, [profiles, effectiveDomain]);
 
   const filteredProfiles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return profiles;
-    return profiles.filter(
+    if (!query) return eligibleProfiles;
+    return eligibleProfiles.filter(
       (profile) =>
         profile.full_name.toLowerCase().includes(query) ||
-        profile.member_code.toLowerCase().includes(query) ||
-        (profile.domain ?? "").toLowerCase().includes(query),
+        profile.member_code.toLowerCase().includes(query),
     );
-  }, [profiles, searchQuery]);
+  }, [eligibleProfiles, searchQuery]);
 
   const targetMemberIds = useMemo(() => {
     if (audienceMode === "all") {
-      return profiles
-        .filter((profile) => profile.role === "member")
-        .map((profile) => profile.id);
+      return eligibleProfiles.map((profile) => profile.id);
     }
-    if (audienceMode === "domain") {
-      return profiles
-        .filter(
-          (profile) =>
-            profile.role === "member" &&
-            (profile.domain ?? "").trim().toLowerCase() === audienceDomain,
-        )
-        .map((profile) => profile.id);
-    }
-    return Array.from(pickedIds);
-  }, [audienceMode, audienceDomain, profiles, pickedIds]);
+    const eligibleSet = new Set(eligibleProfiles.map((p) => p.id));
+    return Array.from(pickedIds).filter((id) => eligibleSet.has(id));
+  }, [audienceMode, eligibleProfiles, pickedIds]);
 
   const visibleTasks = useMemo(() => {
     if (showEarlier || !currentWeekStart) return tasks;
@@ -213,14 +239,19 @@ export default function ManageTasksPage() {
       return;
     }
 
+    if (!isCore && !effectiveDomain) {
+      setFormError("Your profile has no assigned team domain.");
+      return;
+    }
+
     const uniqueMemberIds = Array.from(new Set(targetMemberIds));
     if (uniqueMemberIds.length === 0) {
       setFormError(
-        audienceMode === "domain"
-          ? `No members found in the ${formatDomainLabel(audienceDomain)} domain.`
-          : audienceMode === "picked"
-            ? "Please select at least one member."
-            : "No members are available to assign this task to.",
+        audienceMode === "picked"
+          ? "Please select at least one active member."
+          : effectiveDomain
+            ? `No active members found in ${effectiveDomain}.`
+            : "No active members are available to assign this task to.",
       );
       return;
     }
@@ -236,7 +267,7 @@ export default function ManageTasksPage() {
         .insert({
           title: trimmedTitle,
           description: trimmedDescription || null,
-          domain: domain || null,
+          domain: effectiveDomain,
           deadline: deadlineIso,
           created_by: userId,
         })
@@ -278,7 +309,7 @@ export default function ManageTasksPage() {
       setTasks((prev) => [newTask, ...prev]);
       setTitle("");
       setDescription("");
-      setDomain("");
+      setSelectedDomain("");
       setDeadlineLocal("");
       setPickedIds(new Set());
       setSearchQuery("");
@@ -295,10 +326,12 @@ export default function ManageTasksPage() {
   }
 
   const isLoading =
-    configured && (authLoading || (Boolean(userId) && isLead && loading));
+    configured &&
+    (authLoading ||
+      (Boolean(userId) && viewerStatus === "active" && isManager && loading));
 
   return (
-    <AppShell maxWidth="4xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && !authLoading && authError && (
         <div
           role="alert"
@@ -309,9 +342,12 @@ export default function ManageTasksPage() {
         </div>
       )}
 
-      {configured && !authLoading && !authError && userId && !isLead && (
-        <LeadsOnlyCard />
-      )}
+      {configured &&
+        !authLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        !isManager && <AccessDeniedCard />}
 
       {isLoading && (
         <div className="space-y-4" aria-label="Loading tasks manager">
@@ -320,404 +356,402 @@ export default function ManageTasksPage() {
         </div>
       )}
 
-      {configured && !isLoading && !authError && userId && isLead && (
-        <>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
-              Manage tasks
-            </h1>
-            <p className="mt-0.5 text-sm text-stone-muted">
-              Create weekly tasks, assign them to members, and review
-              submissions.
-            </p>
-          </div>
+      {configured &&
+        !isLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        isManager && (
+          <>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
+                Manage tasks
+              </h1>
+              <p className="mt-0.5 text-sm text-stone-muted">
+                {isCore
+                  ? "Create club-wide or team weekly tasks and review submissions."
+                  : `Create weekly tasks and review submissions for ${
+                      viewerDomain ?? "your team"
+                    }.`}
+              </p>
+            </div>
 
-          <section
-            aria-labelledby="create-task-heading"
-            className="rounded-2xl border border-stone-border bg-stone-surface p-5 shadow-lg shadow-black/25 sm:p-6"
-          >
-            <h2
-              id="create-task-heading"
-              className="text-base font-semibold text-stone-text"
+            <section
+              aria-labelledby="create-task-heading"
+              className="rounded-2xl border border-stone-border bg-stone-surface p-5 shadow-lg shadow-black/25 sm:p-6"
             >
-              Create a weekly task
-            </h2>
-
-            {successMessage && (
-              <div
-                role="status"
-                className="mt-4 rounded-xl border border-teal/60 bg-teal/15 px-4 py-3 text-sm text-stone-text"
+              <h2
+                id="create-task-heading"
+                className="text-base font-semibold text-stone-text"
               >
-                {successMessage}
-              </div>
-            )}
+                Create a weekly task
+              </h2>
 
-            {formError && (
-              <div
-                role="alert"
-                className="mt-4 rounded-xl border border-vermilion/60 bg-vermilion/15 px-4 py-3 text-sm text-stone-text"
+              {successMessage && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-xl border border-teal/60 bg-teal/15 px-4 py-3 text-sm text-stone-text"
+                >
+                  {successMessage}
+                </div>
+              )}
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-vermilion/60 bg-vermilion/15 px-4 py-3 text-sm text-stone-text"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <form
+                onSubmit={handleCreateTask}
+                className="mt-4 space-y-4"
+                noValidate
               >
-                {formError}
-              </div>
-            )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label
+                      htmlFor="task-title"
+                      className="block text-sm font-medium text-stone-text"
+                    >
+                      Title
+                    </label>
+                    <input
+                      id="task-title"
+                      type="text"
+                      required
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="e.g. Build a responsive landing card"
+                      disabled={creating}
+                      className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                    />
+                  </div>
 
-            <form
-              onSubmit={handleCreateTask}
-              className="mt-4 space-y-4"
-              noValidate
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label
-                    htmlFor="task-title"
-                    className="block text-sm font-medium text-stone-text"
-                  >
-                    Title
-                  </label>
-                  <input
-                    id="task-title"
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder="e.g. Build a responsive landing card"
-                    disabled={creating}
-                    className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
-                  />
-                </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label
+                      htmlFor="task-description"
+                      className="block text-sm font-medium text-stone-text"
+                    >
+                      Description{" "}
+                      <span className="font-normal text-stone-muted">
+                        (optional)
+                      </span>
+                    </label>
+                    <textarea
+                      id="task-description"
+                      rows={3}
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      placeholder="Instructions, deliverables, or helpful links"
+                      disabled={creating}
+                      className="w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 py-2.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                    />
+                  </div>
 
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label
-                    htmlFor="task-description"
-                    className="block text-sm font-medium text-stone-text"
-                  >
-                    Description{" "}
-                    <span className="font-normal text-stone-muted">
-                      (optional)
-                    </span>
-                  </label>
-                  <textarea
-                    id="task-description"
-                    rows={3}
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Instructions, deliverables, or helpful links"
-                    disabled={creating}
-                    className="w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 py-2.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="task-domain"
-                    className="block text-sm font-medium text-stone-text"
-                  >
-                    Domain
-                  </label>
-                  <select
-                    id="task-domain"
-                    value={domain}
-                    onChange={(event) =>
-                      setDomain(event.target.value as "" | DomainValue)
-                    }
-                    disabled={creating}
-                    className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
-                  >
-                    <option value="">All / General</option>
-                    {DOMAIN_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="task-deadline"
-                    className="block text-sm font-medium text-stone-text"
-                  >
-                    Deadline{" "}
-                    <span className="font-normal text-stone-muted">
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="task-deadline"
-                    type="datetime-local"
-                    value={deadlineLocal}
-                    onChange={(event) => setDeadlineLocal(event.target.value)}
-                    disabled={creating}
-                    className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60 [color-scheme:dark]"
-                  />
-                </div>
-              </div>
-
-              <fieldset className="space-y-3 rounded-xl border border-stone-border bg-stone-bg/60 p-4">
-                <legend className="px-1 text-sm font-medium text-stone-text">
-                  Assign to
-                </legend>
-
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      { value: "all", label: "All members" },
-                      { value: "domain", label: "One domain" },
-                      { value: "picked", label: "Pick members" },
-                    ] as const
-                  ).map((mode) => {
-                    const selected = audienceMode === mode.value;
-                    return (
-                      <button
-                        key={mode.value}
-                        type="button"
-                        onClick={() => {
-                          setAudienceMode(mode.value);
-                          setFormError(null);
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="task-domain"
+                      className="block text-sm font-medium text-stone-text"
+                    >
+                      Team
+                    </label>
+                    {isCore ? (
+                      <select
+                        id="task-domain"
+                        value={selectedDomain}
+                        onChange={(event) => {
+                          setSelectedDomain(
+                            event.target.value as "" | DomainName,
+                          );
+                          setPickedIds(new Set());
                         }}
                         disabled={creating}
-                        aria-pressed={selected}
-                        className={`min-h-9 rounded-lg border px-3.5 text-xs font-medium transition ${
-                          selected
-                            ? "border-gold/70 bg-vermilion/25 text-gold"
-                            : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
-                        }`}
+                        className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
                       >
-                        {mode.label}
-                      </button>
-                    );
-                  })}
+                        <option value="">Club-wide</option>
+                        {DOMAINS.map((domain) => (
+                          <option key={domain} value={domain}>
+                            {domain}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="flex min-h-11 items-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-sm font-medium text-stone-text">
+                        {viewerDomain ?? "No team"}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="task-deadline"
+                      className="block text-sm font-medium text-stone-text"
+                    >
+                      Deadline{" "}
+                      <span className="font-normal text-stone-muted">
+                        (optional)
+                      </span>
+                    </label>
+                    <input
+                      id="task-deadline"
+                      type="datetime-local"
+                      value={deadlineLocal}
+                      onChange={(event) => setDeadlineLocal(event.target.value)}
+                      disabled={creating}
+                      className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60 [color-scheme:dark]"
+                    />
+                  </div>
                 </div>
 
-                {audienceMode === "domain" && (
-                  <div className="max-w-xs space-y-1.5">
-                    <label
-                      htmlFor="audience-domain"
-                      className="block text-xs text-stone-muted"
-                    >
-                      Members in domain
-                    </label>
-                    <select
-                      id="audience-domain"
-                      value={audienceDomain}
-                      onChange={(event) =>
-                        setAudienceDomain(event.target.value as DomainValue)
-                      }
-                      disabled={creating}
-                      className="min-h-10 w-full rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
-                    >
-                      {DOMAIN_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                <fieldset className="space-y-3 rounded-xl border border-stone-border bg-stone-bg/60 p-4">
+                  <legend className="px-1 text-sm font-medium text-stone-text">
+                    Assign to active members
+                    {effectiveDomain ? ` (${effectiveDomain})` : " (all teams)"}
+                  </legend>
 
-                {audienceMode === "picked" && (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(event) => setSearchQuery(event.target.value)}
-                        placeholder="Search by name, member ID, or domain..."
-                        disabled={creating}
-                        className="min-h-10 min-w-[200px] flex-1 rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text placeholder:text-stone-muted/70 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
-                      />
-                      {pickedIds.size > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        {
+                          value: "all",
+                          label: effectiveDomain
+                            ? `All active in ${effectiveDomain}`
+                            : "All active members",
+                        },
+                        { value: "picked", label: "Pick members" },
+                      ] as const
+                    ).map((mode) => {
+                      const selected = audienceMode === mode.value;
+                      return (
                         <button
+                          key={mode.value}
                           type="button"
-                          onClick={() => setPickedIds(new Set())}
-                          className="min-h-10 rounded-lg border border-stone-border bg-stone-surface px-3 text-xs font-medium text-stone-muted transition hover:text-stone-text"
+                          onClick={() => {
+                            setAudienceMode(mode.value);
+                            setFormError(null);
+                          }}
+                          disabled={creating}
+                          aria-pressed={selected}
+                          className={`min-h-9 rounded-lg border px-3.5 text-xs font-medium transition ${
+                            selected
+                              ? "border-gold/70 bg-vermilion/25 text-gold"
+                              : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
+                          }`}
                         >
-                          Clear ({pickedIds.size})
+                          {mode.label}
                         </button>
-                      )}
-                    </div>
-
-                    <div className="max-h-56 overflow-y-auto rounded-lg border border-stone-border bg-stone-bg divide-y divide-stone-border/60">
-                      {filteredProfiles.length === 0 ? (
-                        <p className="px-3 py-4 text-center text-xs text-stone-muted">
-                          No matching profiles found.
-                        </p>
-                      ) : (
-                        filteredProfiles.map((profile) => {
-                          const checked = pickedIds.has(profile.id);
-                          return (
-                            <label
-                              key={profile.id}
-                              className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm transition ${
-                                checked
-                                  ? "bg-vermilion/15"
-                                  : "hover:bg-stone-surface/60"
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => togglePicked(profile.id)}
-                                className="h-4 w-4 rounded border-stone-border accent-[#a8391f]"
-                              />
-                              <span className="min-w-0 flex-1 truncate font-medium text-stone-text">
-                                {profile.full_name}
-                              </span>
-                              <span className="shrink-0 font-mono text-xs text-gold">
-                                {profile.member_code}
-                              </span>
-                            </label>
-                          );
-                        })
-                      )}
-                    </div>
+                      );
+                    })}
                   </div>
-                )}
 
-                <p className="text-xs text-stone-muted">
-                  Will assign to{" "}
-                  <span className="font-mono font-semibold text-gold tabular-nums">
-                    {targetMemberIds.length}
-                  </span>{" "}
-                  {targetMemberIds.length === 1 ? "person" : "people"}.
-                  {audienceMode !== "picked" && " (role = member only)"}
-                </p>
-              </fieldset>
-
-              <button
-                type="submit"
-                disabled={creating}
-                className="flex min-h-11 w-full items-center justify-center rounded-xl bg-vermilion px-5 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-              >
-                {creating ? "Creating & assigning..." : "Create task"}
-              </button>
-            </form>
-          </section>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div>
-              <h2 className="text-lg font-semibold text-stone-text">
-                {showEarlier ? "All tasks" : "This week's tasks"}
-              </h2>
-              <p className="text-xs text-stone-muted">
-                {currentWeekStart
-                  ? `Week starting ${formatWeekLabel(currentWeekStart)} (UTC)`
-                  : "Current week"}
-              </p>
-            </div>
-
-            {earlierCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowEarlier((prev) => !prev)}
-                aria-pressed={showEarlier}
-                className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-3.5 text-xs font-medium transition ${
-                  showEarlier
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
-                }`}
-              >
-                {showEarlier
-                  ? "Show this week only"
-                  : `Show earlier weeks (+${earlierCount})`}
-              </button>
-            )}
-          </div>
-
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-vermilion/60 bg-vermilion/15 p-5 text-sm text-stone-text"
-            >
-              <p className="font-semibold text-gold">Could not load tasks</p>
-              <p className="mt-1 text-stone-text/90">{error}</p>
-              <button
-                type="button"
-                onClick={handleRetry}
-                className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-vermilion px-4 text-sm font-medium text-stone-text transition hover:bg-vermilion-hover"
-              >
-                Try again
-              </button>
-            </div>
-          ) : visibleTasks.length === 0 ? (
-            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-              <h3 className="text-base font-semibold text-stone-text">
-                {showEarlier
-                  ? "No tasks created yet"
-                  : "No tasks for this week yet"}
-              </h3>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-stone-muted">
-                {earlierCount > 0 && !showEarlier
-                  ? "Create a task above or toggle earlier weeks to review past assignments."
-                  : "Use the form above to assign your first weekly task."}
-              </p>
-            </section>
-          ) : (
-            <ul className="space-y-3" aria-label="Created tasks">
-              {visibleTasks.map((task) => (
-                <li
-                  key={task.id}
-                  className="rounded-2xl border border-stone-border bg-stone-surface p-4 shadow-lg shadow-black/20 transition hover:border-gold/40 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
+                  {audienceMode === "picked" && (
+                    <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
-                          {task.domain
-                            ? formatDomainLabel(task.domain)
-                            : "All / General"}
-                        </span>
-                        <span className="text-xs text-stone-muted">
-                          Week of {formatWeekLabel(task.week_start)}
-                        </span>
+                        <input
+                          type="search"
+                          value={searchQuery}
+                          onChange={(event) =>
+                            setSearchQuery(event.target.value)
+                          }
+                          placeholder="Search by name or member ID..."
+                          disabled={creating}
+                          className="min-h-10 min-w-[200px] flex-1 rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text placeholder:text-stone-muted/70 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                        />
+                        {pickedIds.size > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPickedIds(new Set())}
+                            className="min-h-10 rounded-lg border border-stone-border bg-stone-surface px-3 text-xs font-medium text-stone-muted transition hover:text-stone-text"
+                          >
+                            Clear ({pickedIds.size})
+                          </button>
+                        )}
                       </div>
 
-                      <h3 className="mt-2 break-words text-base font-semibold text-stone-text">
-                        {task.title}
-                      </h3>
+                      <div className="max-h-56 divide-y divide-stone-border/60 overflow-y-auto rounded-lg border border-stone-border bg-stone-bg">
+                        {filteredProfiles.length === 0 ? (
+                          <p className="px-3 py-4 text-center text-xs text-stone-muted">
+                            No matching active members found.
+                          </p>
+                        ) : (
+                          filteredProfiles.map((profile) => {
+                            const checked = pickedIds.has(profile.id);
+                            return (
+                              <label
+                                key={profile.id}
+                                className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm transition ${
+                                  checked
+                                    ? "bg-vermilion/15"
+                                    : "hover:bg-stone-surface/60"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => togglePicked(profile.id)}
+                                  className="h-4 w-4 rounded border-stone-border accent-[#a8391f]"
+                                />
+                                <span className="min-w-0 flex-1 truncate font-medium text-stone-text">
+                                  {profile.full_name}
+                                </span>
+                                <span className="shrink-0 font-mono text-xs text-gold">
+                                  {profile.member_code}
+                                </span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
 
-                      <p className="mt-1 text-xs text-stone-muted">
-                        Due:{" "}
-                        <span className="text-stone-text/90">
-                          {formatDeadline(task.deadline)}
-                        </span>
-                      </p>
+                  <p className="text-xs text-stone-muted">
+                    Will assign to{" "}
+                    <span className="font-mono font-semibold text-gold tabular-nums">
+                      {targetMemberIds.length}
+                    </span>{" "}
+                    active{" "}
+                    {targetMemberIds.length === 1 ? "member" : "members"}.
+                  </p>
+                </fieldset>
+
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="flex min-h-11 w-full items-center justify-center rounded-xl bg-vermilion px-5 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                >
+                  {creating ? "Creating & assigning..." : "Create task"}
+                </button>
+              </form>
+            </section>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div>
+                <h2 className="text-lg font-semibold text-stone-text">
+                  {showEarlier ? "All tasks" : "This week's tasks"}
+                </h2>
+                <p className="text-xs text-stone-muted">
+                  {currentWeekStart
+                    ? `Week starting ${formatWeekLabel(currentWeekStart)} (UTC)`
+                    : "Current week"}
+                </p>
+              </div>
+
+              {earlierCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowEarlier((prev) => !prev)}
+                  aria-pressed={showEarlier}
+                  className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-3.5 text-xs font-medium transition ${
+                    showEarlier
+                      ? "border-gold/60 bg-gold/15 text-gold"
+                      : "border-stone-border bg-stone-surface text-stone-muted hover:text-stone-text"
+                  }`}
+                >
+                  {showEarlier
+                    ? "Show this week only"
+                    : `Show earlier weeks (+${earlierCount})`}
+                </button>
+              )}
+            </div>
+
+            {error ? (
+              <div
+                role="alert"
+                className="rounded-2xl border border-vermilion/60 bg-vermilion/15 p-5 text-sm text-stone-text"
+              >
+                <p className="font-semibold text-gold">Could not load tasks</p>
+                <p className="mt-1 text-stone-text/90">{error}</p>
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-vermilion px-4 text-sm font-medium text-stone-text transition hover:bg-vermilion-hover"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : visibleTasks.length === 0 ? (
+              <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
+                <h3 className="text-base font-semibold text-stone-text">
+                  {showEarlier
+                    ? "No tasks created yet"
+                    : "No tasks for this week yet"}
+                </h3>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-stone-muted">
+                  {earlierCount > 0 && !showEarlier
+                    ? "Create a task above or toggle earlier weeks to review past assignments."
+                    : "Use the form above to assign your first weekly task."}
+                </p>
+              </section>
+            ) : (
+              <ul className="space-y-3" aria-label="Created tasks">
+                {visibleTasks.map((task) => (
+                  <li
+                    key={task.id}
+                    className="rounded-2xl border border-stone-border bg-stone-surface p-4 shadow-lg shadow-black/20 transition hover:border-gold/40 sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
+                            {formatDomainLabel(task.domain, "Club-wide")}
+                          </span>
+                          <span className="text-xs text-stone-muted">
+                            Week of {formatWeekLabel(task.week_start)}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-2 break-words text-base font-semibold text-stone-text">
+                          {task.title}
+                        </h3>
+
+                        <p className="mt-1 text-xs text-stone-muted">
+                          Due:{" "}
+                          <span className="text-stone-text/90">
+                            {formatDeadline(task.deadline)}
+                          </span>
+                        </p>
+                      </div>
+
+                      <Link
+                        href={`/tasks/manage/${task.id}`}
+                        className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-xs font-medium text-stone-text transition hover:bg-teal/35"
+                      >
+                        Review &amp; edit
+                      </Link>
                     </div>
 
-                    <Link
-                      href={`/tasks/manage/${task.id}`}
-                      className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-xs font-medium text-stone-text transition hover:bg-teal/35"
-                    >
-                      Review &amp; edit
-                    </Link>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-3 gap-2 border-t border-stone-border/70 pt-3 text-center">
-                    <div className="rounded-lg border border-stone-border bg-stone-bg py-2">
-                      <p className="font-mono text-sm font-semibold text-stone-text tabular-nums">
-                        {task.counts.pending}
-                      </p>
-                      <p className="text-[11px] text-stone-muted">Pending</p>
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-stone-border/70 pt-3 text-center">
+                      <div className="rounded-lg border border-stone-border bg-stone-bg py-2">
+                        <p className="font-mono text-sm font-semibold text-stone-text tabular-nums">
+                          {task.counts.pending}
+                        </p>
+                        <p className="text-[11px] text-stone-muted">Pending</p>
+                      </div>
+                      <div className="rounded-lg border border-gold/40 bg-gold/10 py-2">
+                        <p className="font-mono text-sm font-semibold text-gold tabular-nums">
+                          {task.counts.submitted}
+                        </p>
+                        <p className="text-[11px] text-stone-muted">
+                          Submitted
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 py-2">
+                        <p className="font-mono text-sm font-semibold text-emerald-300 tabular-nums">
+                          {task.counts.done}
+                        </p>
+                        <p className="text-[11px] text-stone-muted">Done</p>
+                      </div>
                     </div>
-                    <div className="rounded-lg border border-gold/40 bg-gold/10 py-2">
-                      <p className="font-mono text-sm font-semibold text-gold tabular-nums">
-                        {task.counts.submitted}
-                      </p>
-                      <p className="text-[11px] text-stone-muted">Submitted</p>
-                    </div>
-                    <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 py-2">
-                      <p className="font-mono text-sm font-semibold text-emerald-300 tabular-nums">
-                        {task.counts.done}
-                      </p>
-                      <p className="text-[11px] text-stone-muted">Done</p>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
     </AppShell>
   );
 }

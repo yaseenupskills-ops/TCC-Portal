@@ -29,8 +29,8 @@ interface UploadSuccess {
 }
 
 export default function UploadPage() {
-  const { configured, userId, isLead, loading: authLoading, error: authError } =
-    useAuthSession();
+  const viewer = useAuthSession();
+  const { configured, userId, loading: authLoading, error: authError } = viewer;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -38,7 +38,7 @@ export default function UploadPage() {
   const [sourceMode, setSourceMode] = useState<SourceMode>("file");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [domain, setDomain] = useState<DomainValue>("web");
+  const [domain, setDomain] = useState<DomainValue>(DOMAIN_OPTIONS[0].value);
   const [file, setFile] = useState<File | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
 
@@ -60,9 +60,11 @@ export default function UploadPage() {
       .maybeSingle()
       .then(({ data }) => {
         if (!active || !data?.domain) return;
-        const normalized = String(data.domain).trim().toLowerCase();
-        if (DOMAIN_OPTIONS.some((opt) => opt.value === normalized)) {
-          setDomain(normalized as DomainValue);
+        const match = DOMAIN_OPTIONS.find(
+          (opt) => opt.value.toLowerCase() === String(data.domain).trim().toLowerCase(),
+        );
+        if (match) {
+          setDomain(match.value);
         }
       });
 
@@ -244,7 +246,7 @@ export default function UploadPage() {
   }
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && authLoading && (
         <div
           className="h-96 animate-pulse rounded-2xl border border-stone-border bg-stone-surface"

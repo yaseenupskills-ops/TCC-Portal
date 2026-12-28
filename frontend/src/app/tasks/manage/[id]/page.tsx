@@ -3,10 +3,10 @@
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
-import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
 import { unwrapProfileEmbed } from "@/lib/attendance";
-import { DOMAIN_OPTIONS, formatDomainLabel, type DomainValue } from "@/lib/domains";
+import { DOMAINS, formatDomainLabel, type DomainName } from "@/lib/domains";
 import {
   getSupabaseClient,
   type TaskAssignmentRow,
@@ -23,20 +23,24 @@ import {
   getTaskStatusLabel,
   toDatetimeLocalValue,
 } from "@/lib/tasks";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 function ManageTaskDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const taskId = typeof params?.id === "string" ? params.id : "";
 
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    isCore,
+    isManager,
+    canManageDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [task, setTask] = useState<TaskItem | null>(null);
   const [assignments, setAssignments] = useState<TaskAssignmentRow[]>([]);
@@ -48,7 +52,7 @@ function ManageTaskDetailContent() {
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [editDomain, setEditDomain] = useState<"" | DomainValue>("");
+  const [editDomain, setEditDomain] = useState<"" | DomainName>("");
   const [editDeadlineLocal, setEditDeadlineLocal] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -68,7 +72,15 @@ function ManageTaskDetailContent() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || !isLead || !taskId) return;
+    if (
+      !configured ||
+      !userId ||
+      viewerStatus !== "active" ||
+      !isManager ||
+      !taskId
+    ) {
+      return;
+    }
 
     let active = true;
     const supabase = getSupabaseClient();
@@ -100,18 +112,21 @@ function ManageTaskDetailContent() {
           setError("Task not found.");
           return;
         }
-        if (assignmentsRes.error) throw assignmentsRes.error;
 
         const loadedTask = taskRes.data as TaskItem;
         setTask(loadedTask);
+
+        if (!canManageDomain(loadedTask.domain)) {
+          setError("This task belongs to another team.");
+          return;
+        }
+
+        if (assignmentsRes.error) throw assignmentsRes.error;
+
         setEditTitle(loadedTask.title);
         setEditDescription(loadedTask.description ?? "");
-        const normalizedDomain = (loadedTask.domain ?? "").trim().toLowerCase();
-        setEditDomain(
-          DOMAIN_OPTIONS.some((opt) => opt.value === normalizedDomain)
-            ? (normalizedDomain as DomainValue)
-            : "",
-        );
+        const matchingDomain = DOMAINS.find((d) => d === loadedTask.domain);
+        setEditDomain(matchingDomain ?? "");
         setEditDeadlineLocal(toDatetimeLocalValue(loadedTask.deadline));
 
         const mapped: TaskAssignmentRow[] = (assignmentsRes.data ?? []).map(
@@ -142,7 +157,15 @@ function ManageTaskDetailContent() {
     return () => {
       active = false;
     };
-  }, [configured, userId, isLead, taskId, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    isManager,
+    canManageDomain,
+    taskId,
+    reloadToken,
+  ]);
 
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -165,7 +188,7 @@ function ManageTaskDetailContent() {
         .update({
           title: trimmedTitle,
           description: editDescription.trim() || null,
-          domain: editDomain || null,
+          domain: isCore ? editDomain || null : task.domain,
           deadline: fromDatetimeLocalValue(editDeadlineLocal),
         })
         .eq("id", task.id)
@@ -242,7 +265,9 @@ function ManageTaskDetailContent() {
   }
 
   const isLoading =
-    configured && (authLoading || (Boolean(userId) && isLead && loading));
+    configured &&
+    (authLoading ||
+      (Boolean(userId) && viewerStatus === "active" && isManager && loading));
 
   const counts = assignments.reduce(
     (acc, row) => {
@@ -253,7 +278,7 @@ function ManageTaskDetailContent() {
   );
 
   return (
-    <AppShell maxWidth="4xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && !authLoading && authError && (
         <div
           role="alert"
@@ -264,9 +289,12 @@ function ManageTaskDetailContent() {
         </div>
       )}
 
-      {configured && !authLoading && !authError && userId && !isLead && (
-        <LeadsOnlyCard />
-      )}
+      {configured &&
+        !authLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        !isManager && <AccessDeniedCard />}
 
       {isLoading && (
         <div className="space-y-4" aria-label="Loading task details">
@@ -275,7 +303,12 @@ function ManageTaskDetailContent() {
         </div>
       )}
 
-      {configured && !isLoading && !authError && userId && isLead && (
+      {configured &&
+        !isLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        isManager && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <Link
@@ -375,22 +408,30 @@ function ManageTaskDetailContent() {
                         >
                           Domain
                         </label>
-                        <select
-                          id="edit-domain"
-                          value={editDomain}
-                          onChange={(event) =>
-                            setEditDomain(event.target.value as "" | DomainValue)
-                          }
-                          disabled={savingEdit}
-                          className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
-                        >
-                          <option value="">All / General</option>
-                          {DOMAIN_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
+                        {isCore ? (
+                          <select
+                            id="edit-domain"
+                            value={editDomain}
+                            onChange={(event) =>
+                              setEditDomain(
+                                event.target.value as "" | DomainName,
+                              )
+                            }
+                            disabled={savingEdit}
+                            className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                          >
+                            <option value="">Club-wide</option>
+                            {DOMAINS.map((domain) => (
+                              <option key={domain} value={domain}>
+                                {domain}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="flex min-h-11 items-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-sm font-medium text-stone-text">
+                            {formatDomainLabel(task.domain, "Club-wide")}
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-1.5">

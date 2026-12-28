@@ -1,31 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatAuthError } from "@/lib/auth-errors";
 import {
-  getSupabaseClient,
-  isSupabaseConfigured,
-  type MemberRole,
-} from "@/lib/supabase";
+  canManageDomain as checkCanManageDomain,
+  canRemoveMembers,
+  isCore as checkIsCore,
+  isManager as checkIsManager,
+  isPresident as checkIsPresident,
+  normalizeRole,
+  normalizeStatus,
+  type ClubRole,
+  type MemberStatus,
+  type ViewerState,
+} from "@/lib/roles";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
-interface UseAuthSessionResult {
-  configured: boolean;
-  userId: string | null;
-  role: MemberRole | null;
-  isLead: boolean;
-  loading: boolean;
-  error: string | null;
-}
-
-export function useAuthSession(): UseAuthSessionResult {
+/**
+ * Loads the current authenticated viewer's session, role, domain, and status.
+ * Redirects to `/login` when signed out.
+ */
+export function useViewer(): ViewerState {
   const router = useRouter();
   const configured = isSupabaseConfigured();
 
   const [userId, setUserId] = useState<string | null>(null);
-  const [role, setRole] = useState<MemberRole | null>(null);
+  const [role, setRole] = useState<ClubRole | null>(null);
+  const [domain, setDomain] = useState<string | null>(null);
+  const [status, setStatus] = useState<MemberStatus | null>(null);
   const [loading, setLoading] = useState(configured);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     if (!configured) return;
@@ -33,18 +45,28 @@ export function useAuthSession(): UseAuthSessionResult {
     let active = true;
     const supabase = getSupabaseClient();
 
-    async function loadRole(uid: string): Promise<MemberRole> {
-      const { data } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", uid)
-        .maybeSingle();
+    async function loadViewerProfile(uid: string) {
+      const delays = [0, 350, 750];
+      for (const delay of delays) {
+        if (delay > 0) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+        const { data, error: profileError } = await supabase
+          .from("profiles")
+          .select("role, domain, status")
+          .eq("id", uid)
+          .maybeSingle();
 
-      const value = data?.role;
-      if (value === "lead" || value === "admin") {
-        return value;
+        if (profileError) throw profileError;
+        if (data) {
+          return {
+            role: normalizeRole(data.role),
+            domain: (data.domain as string | null) ?? null,
+            status: normalizeStatus(data.status),
+          };
+        }
       }
-      return "member";
+      return null;
     }
 
     async function hydrate() {
@@ -66,9 +88,21 @@ export function useAuthSession(): UseAuthSessionResult {
         const uid = data.session.user.id;
         setUserId(uid);
 
-        const resolvedRole = await loadRole(uid);
+        const loaded = await loadViewerProfile(uid);
         if (!active) return;
-        setRole(resolvedRole);
+
+        if (!loaded) {
+          setError(
+            "Your profile could not be loaded yet. Please refresh in a moment.",
+          );
+          setLoading(false);
+          return;
+        }
+
+        setRole(loaded.role);
+        setDomain(loaded.domain);
+        setStatus(loaded.status);
+        setError(null);
         setLoading(false);
       } catch (err) {
         if (!active) return;
@@ -86,6 +120,8 @@ export function useAuthSession(): UseAuthSessionResult {
       if (!session) {
         setUserId(null);
         setRole(null);
+        setDomain(null);
+        setStatus(null);
         router.replace("/login");
       } else {
         setUserId(session.user.id);
@@ -96,14 +132,35 @@ export function useAuthSession(): UseAuthSessionResult {
       active = false;
       subscription.unsubscribe();
     };
-  }, [configured, router]);
+  }, [configured, router, reloadToken]);
+
+  const isCore = checkIsCore(role);
+  const isPresident = checkIsPresident(role);
+  const isManager = checkIsManager(role);
+  const canRemove = canRemoveMembers(role);
+
+  const canManageDomain = useCallback(
+    (targetDomain: string | null | undefined) =>
+      checkCanManageDomain(role, domain, targetDomain),
+    [role, domain],
+  );
 
   return {
     configured,
     userId,
     role,
-    isLead: role === "lead" || role === "admin",
+    domain,
+    status,
+    isCore,
+    isPresident,
+    isManager,
+    canRemove,
+    canManageDomain,
     loading,
     error,
+    refresh,
   };
 }
+
+/** Backwards-friendly alias so existing imports stay concise. */
+export const useAuthSession = useViewer;

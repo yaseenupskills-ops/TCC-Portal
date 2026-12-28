@@ -8,8 +8,9 @@ import {
   formatSessionDate,
   formatSessionDateTime,
 } from "@/lib/attendance";
+import { formatDomainLabel } from "@/lib/domains";
 import { getSupabaseClient, type MemberAttendanceRow } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 function unwrapSessionEmbed(embed: unknown): MemberAttendanceRow["session"] {
   if (!embed) return null;
@@ -18,6 +19,7 @@ function unwrapSessionEmbed(embed: unknown): MemberAttendanceRow["session"] {
   const row = candidate as {
     id?: unknown;
     title?: unknown;
+    domain?: unknown;
     starts_at?: unknown;
   };
   if (
@@ -27,17 +29,24 @@ function unwrapSessionEmbed(embed: unknown): MemberAttendanceRow["session"] {
   ) {
     return null;
   }
-  return { id: row.id, title: row.title, starts_at: row.starts_at };
+  return {
+    id: row.id,
+    title: row.title,
+    domain: typeof row.domain === "string" ? row.domain : null,
+    starts_at: row.starts_at,
+  };
 }
 
 export default function AttendancePage() {
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    domain: viewerDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [history, setHistory] = useState<MemberAttendanceRow[]>([]);
   const [totalSessions, setTotalSessions] = useState(0);
@@ -52,24 +61,34 @@ export default function AttendancePage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId) return;
+    if (!configured || !userId || viewerStatus !== "active") return;
 
     let active = true;
     const supabase = getSupabaseClient();
 
     async function loadAttendance() {
       try {
+        let sessionsQuery = supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true });
+
+        if (viewerDomain) {
+          sessionsQuery = sessionsQuery.or(
+            `domain.is.null,domain.eq."${viewerDomain.replace(/"/g, '\\"')}"`,
+          );
+        } else {
+          sessionsQuery = sessionsQuery.is("domain", null);
+        }
+
         const [historyRes, sessionsCountRes] = await Promise.all([
           supabase
             .from("attendance")
             .select(
-              "id, session_id, scanned_at, sessions(id, title, starts_at)",
+              "id, session_id, scanned_at, sessions(id, title, domain, starts_at)",
             )
             .eq("member_id", userId)
             .order("scanned_at", { ascending: false }),
-          supabase
-            .from("sessions")
-            .select("id", { count: "exact", head: true }),
+          sessionsQuery,
         ]);
 
         if (!active) return;
@@ -81,16 +100,19 @@ export default function AttendancePage() {
           throw sessionsCountRes.error;
         }
 
-        const rows: MemberAttendanceRow[] = (historyRes.data ?? []).map(
-          (row) => ({
+        const rows: MemberAttendanceRow[] = (historyRes.data ?? [])
+          .map((row) => ({
             id: row.id as string,
             session_id: row.session_id as string,
             scanned_at: row.scanned_at as string,
             session: unwrapSessionEmbed(
               (row as { sessions?: unknown }).sessions,
             ),
-          }),
-        );
+          }))
+          .filter((row) => {
+            if (!row.session?.domain) return true;
+            return Boolean(viewerDomain) && row.session.domain === viewerDomain;
+          });
 
         setHistory(rows);
         setTotalSessions(sessionsCountRes.count ?? 0);
@@ -107,21 +129,25 @@ export default function AttendancePage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, reloadToken]);
+  }, [configured, userId, viewerStatus, viewerDomain, reloadToken]);
 
-  const isLoading = configured && (authLoading || (Boolean(userId) && loading));
+  const isLoading =
+    configured &&
+    (authLoading || (Boolean(userId) && viewerStatus === "active" && loading));
   const attendedCount = history.length;
   const percentage =
     totalSessions > 0 ? Math.round((attendedCount / totalSessions) * 100) : 0;
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
           My attendance
         </h1>
         <p className="mt-0.5 text-sm text-stone-muted">
-          Show your QR code on the Profile page during meetings to check in.
+          Club-wide sessions and sessions for{" "}
+          {viewerDomain ?? "your team"}. Show your QR code on the Profile page
+          during meetings to check in.
         </p>
       </div>
 
@@ -219,9 +245,14 @@ export default function AttendancePage() {
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5"
                 >
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold text-stone-text sm:text-base">
-                      {row.session?.title ?? "TCC Session"}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words text-sm font-semibold text-stone-text sm:text-base">
+                        {row.session?.title ?? "TCC Session"}
+                      </p>
+                      <span className="inline-flex items-center rounded-full border border-teal/50 bg-teal/20 px-2 py-0.5 text-[11px] font-medium text-stone-text">
+                        {formatDomainLabel(row.session?.domain, "Club-wide")}
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-xs text-stone-muted">
                       {row.session
                         ? formatSessionDate(row.session.starts_at)

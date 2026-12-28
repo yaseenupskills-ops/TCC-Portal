@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { ClubRole, MemberStatus } from "@/lib/roles";
 
-export type MemberRole = "member" | "lead" | "admin";
+export type { ClubRole, MemberStatus };
 
 export type UploadKind = "certificate" | "work";
 
@@ -9,7 +10,8 @@ export type MarkAttendanceResult =
   | "already_marked"
   | "session_closed"
   | "session_not_found"
-  | "member_not_found";
+  | "member_not_found"
+  | "wrong_domain";
 
 export type TaskStatus = "pending" | "submitted" | "done";
 
@@ -19,13 +21,15 @@ export interface Profile {
   full_name: string;
   email: string | null;
   domain: string | null;
-  role: MemberRole;
+  role: ClubRole;
+  status: MemberStatus;
   stars: number;
   created_at: string;
 }
 
 export interface UploadItem {
   id: string;
+  member_id?: string;
   kind: UploadKind;
   title: string;
   description: string | null;
@@ -42,11 +46,13 @@ export interface LeaderboardEntry {
   full_name: string;
   domain: string | null;
   stars: number;
+  role?: ClubRole;
 }
 
 export interface SessionItem {
   id: string;
   title: string;
+  domain: string | null;
   starts_at: string;
   is_open: boolean;
   created_by: string | null;
@@ -72,6 +78,7 @@ export interface MemberAttendanceRow {
   session: {
     id: string;
     title: string;
+    domain: string | null;
     starts_at: string;
   } | null;
 }
@@ -81,7 +88,8 @@ export interface AssigneeProfile {
   member_code: string;
   full_name: string;
   domain: string | null;
-  role: MemberRole;
+  role: ClubRole;
+  status: MemberStatus;
 }
 
 export interface TaskItem {
@@ -115,6 +123,15 @@ export interface MemberTaskAssignmentRow {
   submission_note: string | null;
   submitted_at: string | null;
   task: TaskItem | null;
+}
+
+export interface AuditLogRow {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  target_id: string | null;
+  detail: unknown;
+  created_at: string;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";

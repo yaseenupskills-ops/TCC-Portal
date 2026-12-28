@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
-import { LeadsOnlyCard } from "@/components/LeadsOnlyCard";
 import {
   formatAttendanceError,
   formatSessionDateTime,
 } from "@/lib/attendance";
+import { DOMAINS, formatDomainLabel } from "@/lib/domains";
 import { getSupabaseClient, type SessionItem } from "@/lib/supabase";
-import { useAuthSession } from "@/lib/use-auth-session";
+import { useViewer } from "@/lib/use-auth-session";
 
 interface SessionWithCount extends SessionItem {
   attendee_count: number;
@@ -26,13 +27,17 @@ function unwrapAttendanceCount(embed: unknown): number {
 }
 
 export default function SessionsPage() {
+  const viewer = useViewer();
   const {
     configured,
     userId,
-    isLead,
+    isCore,
+    isManager,
+    domain: viewerDomain,
+    status: viewerStatus,
     loading: authLoading,
     error: authError,
-  } = useAuthSession();
+  } = viewer;
 
   const [sessions, setSessions] = useState<SessionWithCount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +45,7 @@ export default function SessionsPage() {
   const [reloadToken, setReloadToken] = useState(0);
 
   const [title, setTitle] = useState("");
+  const [sessionDomain, setSessionDomain] = useState<string>("");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -53,40 +59,69 @@ export default function SessionsPage() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !userId || !isLead) return;
+    if (!configured || !userId || viewerStatus !== "active" || !isManager) {
+      return;
+    }
 
     let active = true;
     const supabase = getSupabaseClient();
 
-    supabase
+    let query = supabase
       .from("sessions")
-      .select("id, title, starts_at, is_open, created_by, attendance(count)")
-      .order("starts_at", { ascending: false })
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        if (queryError) {
-          setError(formatAttendanceError(queryError));
-        } else {
-          const rows = (data ?? []).map((row) => ({
-            id: row.id as string,
-            title: row.title as string,
-            starts_at: row.starts_at as string,
-            is_open: Boolean(row.is_open),
-            created_by: (row.created_by as string | null) ?? null,
-            attendee_count: unwrapAttendanceCount(
-              (row as { attendance?: unknown }).attendance,
-            ),
-          }));
-          setSessions(rows);
-          setError(null);
-        }
-        setLoading(false);
-      });
+      .select(
+        "id, title, domain, starts_at, is_open, created_by, attendance(count)",
+      )
+      .order("starts_at", { ascending: false });
+
+    if (!isCore) {
+      if (!viewerDomain) {
+        queueMicrotask(() => {
+          if (!active) return;
+          setSessions([]);
+          setError("Your profile has no assigned team domain yet.");
+          setLoading(false);
+        });
+        return () => {
+          active = false;
+        };
+      }
+      query = query.eq("domain", viewerDomain);
+    }
+
+    query.then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) {
+        setError(formatAttendanceError(queryError));
+      } else {
+        const rows = (data ?? []).map((row) => ({
+          id: row.id as string,
+          title: row.title as string,
+          domain: (row.domain as string | null) ?? null,
+          starts_at: row.starts_at as string,
+          is_open: Boolean(row.is_open),
+          created_by: (row.created_by as string | null) ?? null,
+          attendee_count: unwrapAttendanceCount(
+            (row as { attendance?: unknown }).attendance,
+          ),
+        }));
+        setSessions(rows);
+        setError(null);
+      }
+      setLoading(false);
+    });
 
     return () => {
       active = false;
     };
-  }, [configured, userId, isLead, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    isManager,
+    isCore,
+    viewerDomain,
+    reloadToken,
+  ]);
 
   async function handleCreateSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,6 +137,12 @@ export default function SessionsPage() {
       return;
     }
 
+    const effectiveDomain = isCore ? sessionDomain || null : viewerDomain ?? null;
+    if (!isCore && !effectiveDomain) {
+      setFormError("Your profile has no assigned team domain.");
+      return;
+    }
+
     setCreating(true);
     try {
       const supabase = getSupabaseClient();
@@ -109,9 +150,10 @@ export default function SessionsPage() {
         .from("sessions")
         .insert({
           title: trimmedTitle,
+          domain: effectiveDomain,
           created_by: userId,
         })
-        .select("id, title, starts_at, is_open, created_by")
+        .select("id, title, domain, starts_at, is_open, created_by")
         .single();
 
       if (insertError) {
@@ -168,10 +210,12 @@ export default function SessionsPage() {
   }
 
   const isLoading =
-    configured && (authLoading || (Boolean(userId) && isLead && loading));
+    configured &&
+    (authLoading ||
+      (Boolean(userId) && viewerStatus === "active" && isManager && loading));
 
   return (
-    <AppShell maxWidth="2xl" disableLogout={authLoading} isLead={isLead}>
+    <AppShell disableLogout={authLoading} viewer={viewer}>
       {configured && !authLoading && authError && (
         <div
           role="alert"
@@ -182,9 +226,12 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {configured && !authLoading && !authError && userId && !isLead && (
-        <LeadsOnlyCard />
-      )}
+      {configured &&
+        !authLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        !isManager && <AccessDeniedCard />}
 
       {isLoading && (
         <div className="space-y-4" aria-label="Loading sessions">
@@ -194,7 +241,12 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {configured && !isLoading && !authError && userId && isLead && (
+      {configured &&
+        !isLoading &&
+        !authError &&
+        userId &&
+        viewerStatus === "active" &&
+        isManager && (
         <>
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-stone-text sm:text-2xl">
@@ -236,6 +288,26 @@ export default function SessionsPage() {
                 disabled={creating}
                 className="min-h-11 flex-1 rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
               />
+              {isCore ? (
+                <select
+                  aria-label="Session team"
+                  value={sessionDomain}
+                  onChange={(event) => setSessionDomain(event.target.value)}
+                  disabled={creating}
+                  className="min-h-11 rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                >
+                  <option value="">Club-wide</option>
+                  {DOMAINS.map((domain) => (
+                    <option key={domain} value={domain}>
+                      {domain}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="inline-flex min-h-11 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-xs font-medium text-stone-text">
+                  {viewerDomain ?? "No team"}
+                </span>
+              )}
               <button
                 type="submit"
                 disabled={creating}
@@ -318,6 +390,9 @@ export default function SessionsPage() {
                             }`}
                           >
                             {session.is_open ? "Open" : "Closed"}
+                          </span>
+                          <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
+                            {formatDomainLabel(session.domain, "Club-wide")}
                           </span>
                           <span className="text-xs text-stone-muted">
                             {formatSessionDateTime(session.starts_at)}
