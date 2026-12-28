@@ -4,9 +4,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
+import { EditSessionDialog } from "@/components/EditSessionDialog";
+import { Badge } from "@/components/ui";
 import {
   formatAttendanceError,
   formatSessionDateTime,
+  fromSessionDatetimeLocal,
+  isSessionUpcoming,
+  toSessionDatetimeLocal,
 } from "@/lib/attendance";
 import { DOMAINS, formatDomainLabel } from "@/lib/domains";
 import { getSupabaseClient, type SessionItem } from "@/lib/supabase";
@@ -45,7 +50,12 @@ export default function SessionsPage() {
   const [reloadToken, setReloadToken] = useState(0);
 
   const [title, setTitle] = useState("");
+  const [startsAtLocal, setStartsAtLocal] = useState("");
   const [sessionDomain, setSessionDomain] = useState<string>("");
+  const [editingSession, setEditingSession] = useState<SessionWithCount | null>(
+    null,
+  );
+  const [nowMs, setNowMs] = useState(0);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -90,20 +100,27 @@ export default function SessionsPage() {
 
     query.then(({ data, error: queryError }) => {
       if (!active) return;
+      setNowMs(Date.now());
+      setStartsAtLocal((prev) => prev || toSessionDatetimeLocal());
       if (queryError) {
         setError(formatAttendanceError(queryError));
       } else {
-        const rows = (data ?? []).map((row) => ({
-          id: row.id as string,
-          title: row.title as string,
-          domain: (row.domain as string | null) ?? null,
-          starts_at: row.starts_at as string,
-          is_open: Boolean(row.is_open),
-          created_by: (row.created_by as string | null) ?? null,
-          attendee_count: unwrapAttendanceCount(
-            (row as { attendance?: unknown }).attendance,
-          ),
-        }));
+        const rows = (data ?? [])
+          .map((row) => ({
+            id: row.id as string,
+            title: row.title as string,
+            domain: (row.domain as string | null) ?? null,
+            starts_at: row.starts_at as string,
+            is_open: Boolean(row.is_open),
+            created_by: (row.created_by as string | null) ?? null,
+            attendee_count: unwrapAttendanceCount(
+              (row as { attendance?: unknown }).attendance,
+            ),
+          }))
+          .sort(
+            (a, b) =>
+              new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime(),
+          );
         setSessions(rows);
         setError(null);
       }
@@ -143,6 +160,12 @@ export default function SessionsPage() {
       return;
     }
 
+    const startsAtIso = fromSessionDatetimeLocal(startsAtLocal);
+    if (!startsAtIso) {
+      setFormError("Please choose a valid date and time.");
+      return;
+    }
+
     setCreating(true);
     try {
       const supabase = getSupabaseClient();
@@ -151,6 +174,7 @@ export default function SessionsPage() {
         .insert({
           title: trimmedTitle,
           domain: effectiveDomain,
+          starts_at: startsAtIso,
           created_by: userId,
         })
         .select("id, title, domain, starts_at, is_open, created_by")
@@ -164,8 +188,15 @@ export default function SessionsPage() {
         ...(data as SessionItem),
         attendee_count: 0,
       };
-      setSessions((prev) => [created, ...prev]);
+      setNowMs(Date.now());
+      setSessions((prev) =>
+        [created, ...prev].sort(
+          (a, b) =>
+            new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime(),
+        ),
+      );
       setTitle("");
+      setStartsAtLocal(toSessionDatetimeLocal());
       setActionMessage(`Created session "${created.title}".`);
     } catch (err) {
       setFormError(formatAttendanceError(err));
@@ -271,50 +302,87 @@ export default function SessionsPage() {
 
             <form
               onSubmit={handleCreateSession}
-              className="mt-3 flex flex-col gap-3 sm:flex-row"
+              className="mt-3 grid gap-3 sm:grid-cols-2"
               noValidate
             >
-              <label htmlFor="session-title" className="sr-only">
-                Session title
-              </label>
-              <input
-                id="session-title"
-                name="title"
-                type="text"
-                required
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="e.g. Week 4 Workshop — Git & PRs"
-                disabled={creating}
-                className="min-h-11 flex-1 rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text placeholder:text-stone-muted/70 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
-              />
-              {isCore ? (
-                <select
-                  aria-label="Session team"
-                  value={sessionDomain}
-                  onChange={(event) => setSessionDomain(event.target.value)}
-                  disabled={creating}
-                  className="min-h-11 rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+              <div className="space-y-1.5 sm:col-span-2">
+                <label
+                  htmlFor="session-title"
+                  className="block text-xs font-medium text-text-secondary"
                 >
-                  <option value="">Club-wide</option>
-                  {DOMAINS.map((domain) => (
-                    <option key={domain} value={domain}>
-                      {domain}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="inline-flex min-h-11 items-center justify-center rounded-lg border border-teal/60 bg-teal/20 px-3.5 text-xs font-medium text-stone-text">
-                  {viewerDomain ?? "No team"}
-                </span>
-              )}
-              <button
-                type="submit"
-                disabled={creating}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-vermilion px-5 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {creating ? "Creating..." : "Create session"}
-              </button>
+                  Title
+                </label>
+                <input
+                  id="session-title"
+                  name="title"
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="e.g. Week 4 Workshop — Git & PRs"
+                  disabled={creating}
+                  className="min-h-11 w-full rounded-xl border border-border-stone bg-bg-app px-3.5 text-sm text-text-primary placeholder:text-text-muted transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="session-starts-at"
+                  className="block text-xs font-medium text-text-secondary"
+                >
+                  Date and time
+                </label>
+                <input
+                  id="session-starts-at"
+                  name="starts_at"
+                  type="datetime-local"
+                  required
+                  value={startsAtLocal}
+                  onChange={(event) => setStartsAtLocal(event.target.value)}
+                  disabled={creating}
+                  className="min-h-11 w-full rounded-xl border border-border-stone bg-bg-app px-3.5 text-sm text-text-primary transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="session-domain"
+                  className="block text-xs font-medium text-text-secondary"
+                >
+                  Team
+                </label>
+                {isCore ? (
+                  <select
+                    id="session-domain"
+                    aria-label="Session team"
+                    value={sessionDomain}
+                    onChange={(event) => setSessionDomain(event.target.value)}
+                    disabled={creating}
+                    className="min-h-11 w-full rounded-xl border border-border-stone bg-bg-app px-3 text-sm text-text-primary focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:opacity-60"
+                  >
+                    <option value="">Club-wide</option>
+                    {DOMAINS.map((domain) => (
+                      <option key={domain} value={domain}>
+                        {domain}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="flex min-h-11 items-center rounded-xl border border-teal-border bg-teal-soft px-3.5 text-xs font-medium text-teal-text">
+                    {viewerDomain ?? "No team"}
+                  </div>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-fg transition hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                >
+                  {creating ? "Creating..." : "Create session"}
+                </button>
+              </div>
             </form>
 
             {formError && (
@@ -391,6 +459,9 @@ export default function SessionsPage() {
                           >
                             {session.is_open ? "Open" : "Closed"}
                           </span>
+                          {isSessionUpcoming(session.starts_at, nowMs) && (
+                            <Badge variant="amber">Upcoming</Badge>
+                          )}
                           <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
                             {formatDomainLabel(session.domain, "Club-wide")}
                           </span>
@@ -430,6 +501,13 @@ export default function SessionsPage() {
                       </Link>
                       <button
                         type="button"
+                        onClick={() => setEditingSession(session)}
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border-stone bg-surface-2 px-3.5 text-xs font-medium text-text-primary transition hover:border-gold-border"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleToggleOpen(session)}
                         disabled={isToggling}
                         className="ml-auto inline-flex min-h-10 items-center justify-center rounded-lg border border-stone-border bg-stone-bg px-3.5 text-xs font-medium text-stone-muted transition hover:border-gold/50 hover:text-stone-text focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
@@ -448,6 +526,28 @@ export default function SessionsPage() {
           )}
         </>
       )}
+      <EditSessionDialog
+        session={editingSession}
+        onOpenChange={(open) => {
+          if (!open) setEditingSession(null);
+        }}
+        onSaved={(updated) => {
+          setNowMs(Date.now());
+          setSessions((prev) =>
+            prev
+              .map((item) =>
+                item.id === updated.id
+                  ? { ...item, ...updated }
+                  : item,
+              )
+              .sort(
+                (a, b) =>
+                  new Date(b.starts_at).getTime() -
+                  new Date(a.starts_at).getTime(),
+              ),
+          );
+        }}
+      />
     </AppShell>
   );
 }

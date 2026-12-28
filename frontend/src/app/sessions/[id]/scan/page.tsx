@@ -12,11 +12,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
+import { Badge } from "@/components/ui";
 import {
   formatAttendanceError,
   formatScanTime,
   formatSessionDateTime,
   isCameraPermissionError,
+  isSessionUpcoming,
   normalizeMemberCode,
   unwrapProfileEmbed,
 } from "@/lib/attendance";
@@ -87,6 +89,7 @@ function SessionScanContent() {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
 
   const [cameraActive, setCameraActive] = useState(true);
   const [cameraState, setCameraState] = useState<
@@ -142,6 +145,7 @@ function SessionScanContent() {
         ]);
 
         if (!active) return;
+        setNowMs(Date.now());
 
         if (sessionRes.error) {
           throw sessionRes.error;
@@ -564,6 +568,9 @@ function SessionScanContent() {
                   <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
                     {formatDomainLabel(session.domain, "Club-wide")}
                   </span>
+                  {isSessionUpcoming(session.starts_at, nowMs) && (
+                    <Badge variant="amber">Upcoming</Badge>
+                  )}
                   <span className="text-xs text-stone-muted">
                     {formatSessionDateTime(session.starts_at)}
                   </span>
