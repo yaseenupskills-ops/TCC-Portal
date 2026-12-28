@@ -114,7 +114,7 @@ export function getTaskStatusClasses(status: TaskStatus): string {
     case "submitted":
       return "border-gold/60 bg-gold/15 text-gold";
     case "done":
-      return "border-emerald-500/50 bg-emerald-500/15 text-emerald-300";
+      return "border-success-border bg-success-soft text-success-text";
   }
 }
 

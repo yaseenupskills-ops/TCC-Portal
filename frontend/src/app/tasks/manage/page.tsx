@@ -592,7 +592,7 @@ export default function ManageTasksPage() {
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => togglePicked(profile.id)}
-                                  className="h-4 w-4 rounded border-stone-border accent-[#a8391f]"
+                                  className="h-4 w-4 rounded border-stone-border accent-primary"
                                 />
                                 <span className="min-w-0 flex-1 truncate font-medium text-stone-text">
                                   {profile.full_name}
@@ -739,8 +739,8 @@ export default function ManageTasksPage() {
                           Submitted
                         </p>
                       </div>
-                      <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 py-2">
-                        <p className="font-mono text-sm font-semibold text-emerald-300 tabular-nums">
+                      <div className="rounded-lg border border-success-border bg-success-soft py-2">
+                        <p className="font-mono text-sm font-semibold text-success-text tabular-nums">
                           {task.counts.done}
                         </p>
                         <p className="text-[11px] text-stone-muted">Done</p>

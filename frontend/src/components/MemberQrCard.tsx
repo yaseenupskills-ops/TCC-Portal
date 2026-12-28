@@ -22,8 +22,9 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
       margin: 2,
       errorCorrectionLevel: "M",
       color: {
-        dark: "#14110d",
-        light: "#f6f2ea",
+        // Intentionally high-contrast black-on-white for reliable camera scanning in both themes.
+        dark: "#121212",
+        light: "#ffffff",
       },
     })
       .then((url) => {
@@ -71,7 +72,7 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col items-center">
-        <div className="flex aspect-square w-full max-w-[232px] items-center justify-center rounded-2xl border border-gold/30 bg-[#f6f2ea] p-3">
+        <div className="flex aspect-square w-full max-w-[232px] items-center justify-center rounded-2xl border border-gold-border bg-[#ffffff] p-3">
           {error ? (
             <p className="px-4 text-center text-xs text-danger">{error}</p>
           ) : qrDataUrl ? (
@@ -83,7 +84,7 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
             />
           ) : (
             <div
-              className="h-full w-full animate-pulse rounded-lg bg-[#14110d]/10"
+              className="h-full w-full animate-pulse rounded-lg bg-surface-2"
               aria-label="Generating QR code"
             />
           )}

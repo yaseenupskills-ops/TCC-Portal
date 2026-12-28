@@ -21,7 +21,7 @@ export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
     <div
       aria-hidden="true"
       className={cn(
-        "flex shrink-0 items-center justify-center border border-gold/45 bg-surface-2 font-mono font-semibold tracking-tighter text-gold shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
+        "flex shrink-0 items-center justify-center border border-gold-border bg-surface-2 font-mono font-semibold tracking-tighter text-gold-text",
         dims,
       )}
     >

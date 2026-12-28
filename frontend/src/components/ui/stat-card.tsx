@@ -11,9 +11,9 @@ interface StatCardProps {
 }
 
 const iconStyles = {
-  gold: "border-gold/35 bg-gold/10 text-gold",
-  teal: "border-teal/45 bg-teal/15 text-teal-text",
-  vermilion: "border-vermilion/45 bg-vermilion/15 text-[#e2856e]",
+  gold: "border-gold-border bg-gold-soft text-gold-text",
+  teal: "border-teal-border bg-teal-soft text-teal-text",
+  vermilion: "border-primary-border bg-primary-soft text-primary-text",
   neutral: "border-border-stone-strong bg-surface-2 text-text-secondary",
 } as const;
 

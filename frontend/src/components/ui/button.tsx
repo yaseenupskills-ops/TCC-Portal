@@ -17,13 +17,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-vermilion text-text-primary border border-[rgba(255,255,255,0.08)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-vermilion-hover active:translate-y-px",
+    "bg-primary text-primary-fg border border-transparent hover:bg-primary-hover active:translate-y-px",
   secondary:
-    "bg-surface-2 text-text-primary border border-border-stone-strong shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-surface-3 hover:border-[rgba(255,255,255,0.18)]",
+    "bg-surface-2 text-text-primary border border-border-stone-strong hover:bg-surface-3",
   ghost:
     "bg-transparent text-text-secondary border border-transparent hover:bg-surface-2 hover:text-text-primary",
   danger:
-    "bg-danger/90 text-text-primary border border-[rgba(255,255,255,0.08)] hover:bg-danger active:translate-y-px",
+    "bg-danger-btn-bg text-primary-fg border border-transparent hover:bg-danger-btn-hover active:translate-y-px",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

@@ -322,9 +322,9 @@ export default function HomeDashboardPage() {
       )}
 
       {configured && !authLoading && (authError || error) && (
-        <Card accentColor="#c0392b">
+        <Card accentColor="var(--danger)">
           <CardContent className="flex flex-col items-start gap-3 p-6">
-            <div className="flex items-center gap-2 text-[#ef8d82]">
+            <div className="flex items-center gap-2 text-danger-text">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
               <h2 className="text-base font-semibold text-text-primary">
                 Could not load dashboard
@@ -388,7 +388,7 @@ export default function HomeDashboardPage() {
           {/* Manager: Needs your attention */}
           {isManager && data.attention && (
             <section aria-labelledby="attention-heading">
-              <Card accentColor="#c9a24b">
+              <Card accentColor="var(--gold)">
                 <CardHeader className="pb-3">
                   <CardTitle id="attention-heading">
                     Needs your attention

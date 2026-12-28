@@ -59,7 +59,7 @@ type Html5QrcodeInstance = {
 function getBannerStyles(status: ScanBanner["status"]): string {
   switch (status) {
     case "marked":
-      return "border-emerald-500/60 bg-emerald-500/15 text-emerald-100";
+      return "border-success-border bg-success-soft text-success-text";
     case "already_marked":
       return "border-gold/60 bg-gold/15 text-stone-text";
     default:

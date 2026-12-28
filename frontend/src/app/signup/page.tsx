@@ -155,7 +155,7 @@ export default function SignupPage() {
     >
       {!configured && <ConfigBanner />}
 
-      <Card accentColor={confirmationEmail ? "#1c6e68" : "#c9a24b"} elevation={2}>
+      <Card accentColor={confirmationEmail ? "var(--teal)" : "var(--gold)"} elevation={2}>
         <CardContent className="p-6 sm:p-8">
           {confirmationEmail ? (
             <div className="space-y-4 text-center">
@@ -205,7 +205,7 @@ export default function SignupPage() {
                   {error && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-danger/60 bg-danger/15 px-3.5 py-2.5 text-sm text-[#f3cbc6]"
+                      className="rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
                     >
                       {error}
                     </div>

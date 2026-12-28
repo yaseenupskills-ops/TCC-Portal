@@ -601,8 +601,8 @@ export default function ReviewUploadsPage() {
                             disabled={isAdjusting}
                             className={`min-h-8 rounded-lg border px-2.5 font-mono text-xs font-medium transition disabled:opacity-50 ${
                               delta > 0
-                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                                : "border-vermilion/50 bg-vermilion/15 text-red-200 hover:bg-vermilion/25"
+                                ? "border-success-border bg-success-soft text-success-text hover:opacity-85"
+                                : "border-danger-border bg-danger-soft text-danger-text hover:opacity-85"
                             }`}
                           >
                             {delta > 0 ? `+${delta}` : delta}

@@ -17,7 +17,7 @@ export const DialogOverlay = forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] transition-opacity duration-200",
+      "fixed inset-0 z-50 bg-overlay transition-opacity duration-200",
       className,
     )}
     {...props}
@@ -113,7 +113,7 @@ export const SheetContent = forwardRef<
       >
         {side === "bottom" && (
           <div
-            className="mx-auto mb-4 h-1 w-10 rounded-full bg-[rgba(255,255,255,0.16)]"
+            className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-stone-strong"
             aria-hidden="true"
           />
         )}

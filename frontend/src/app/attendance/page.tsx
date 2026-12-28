@@ -212,7 +212,7 @@ export default function AttendancePage() {
               aria-label="Attendance percentage"
             >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-teal to-gold transition-all"
+                className="h-full rounded-full bg-teal transition-all"
                 style={{ width: `${Math.min(percentage, 100)}%` }}
               />
             </div>
@@ -260,7 +260,7 @@ export default function AttendancePage() {
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <span className="inline-flex items-center rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                    <span className="inline-flex items-center rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success-text">
                       Present
                     </span>
                     <p className="mt-1 font-mono text-[11px] text-stone-muted">

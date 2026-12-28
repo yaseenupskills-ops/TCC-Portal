@@ -12,7 +12,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const baseControlClasses =
-  "w-full rounded-xl border border-border-stone bg-bg-app text-sm text-text-primary placeholder:text-text-muted transition-colors duration-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] focus:border-gold/70 focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-xl border border-border-stone bg-bg-app text-sm text-text-primary placeholder:text-text-muted transition-colors duration-200 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:cursor-not-allowed disabled:opacity-50";
 
 interface FieldWrapperProps {
   id: string;
@@ -50,7 +50,7 @@ function FieldWrapper({
       )}
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-[#e57e71]">
+        <p id={`${id}-error`} role="alert" className="text-xs text-danger-text">
           {error}
         </p>
       ) : hint ? (

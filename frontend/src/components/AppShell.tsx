@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { BrandHeader } from "@/components/BrandHeader";
 import { ConfigBanner } from "@/components/ConfigBanner";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -163,10 +164,10 @@ export function AppShell({
   if (status === "pending") {
     return (
       <AuthSplitLayout>
-        <Card accentColor="#d49a42" elevation={2}>
+        <Card accentColor="var(--warning)" elevation={2}>
           <CardContent className="p-7 text-center sm:p-8">
             <div
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber/50 bg-amber/15 text-amber"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-warning-border bg-warning-soft text-warning-text"
               aria-hidden="true"
             >
               <Clock className="h-5 w-5" />
@@ -205,10 +206,10 @@ export function AppShell({
   if (status === "removed") {
     return (
       <AuthSplitLayout>
-        <Card accentColor="#c0392b" elevation={2}>
+        <Card accentColor="var(--danger)" elevation={2}>
           <CardContent className="p-7 text-center sm:p-8">
             <div
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/60 bg-danger/15 text-[#ef8d82]"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-danger-border bg-danger-soft text-danger-text"
               aria-hidden="true"
             >
               <ShieldX className="h-5 w-5" />
@@ -322,14 +323,14 @@ export function AppShell({
                       "flex min-h-10 items-center rounded-xl text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
                       collapsed ? "justify-center px-0" : "gap-3 px-3",
                       active
-                        ? "border border-gold/30 bg-surface-3 text-gold shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                        ? "border border-gold-border bg-surface-3 text-gold-text"
                         : "border border-transparent text-text-secondary hover:bg-surface-2 hover:text-text-primary",
                     )}
                   >
                     <Icon
                       className={cn(
                         "h-[18px] w-[18px] shrink-0",
-                        active ? "text-gold" : "text-text-muted",
+                        active ? "text-gold-text" : "text-text-muted",
                       )}
                       aria-hidden="true"
                     />
@@ -342,9 +343,10 @@ export function AppShell({
         </nav>
 
         {/* Sidebar bottom user card */}
-        <div className="border-t border-border-stone p-3">
+        <div className="space-y-2.5 border-t border-border-stone p-3">
           {collapsed ? (
             <div className="flex flex-col items-center gap-2">
+              <ThemeToggle compact />
               <Link href="/profile" title={displayName} aria-label="View profile">
                 <Avatar
                   name={displayName}
@@ -367,46 +369,49 @@ export function AppShell({
               )}
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl border border-border-stone bg-surface-2/70 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <Link
-                href="/profile"
-                className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                <Avatar
-                  name={displayName}
-                  domain={viewer?.domain}
-                  role={viewer?.role}
-                  size="sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-text-primary">
-                    {displayName}
-                  </p>
-                  {viewer?.role && (
-                    <div className="mt-1">
-                      <RoleBadge
-                        role={viewer.role}
-                        className="px-2 py-0 text-[10px]"
-                      />
-                    </div>
-                  )}
-                </div>
-              </Link>
-              {configured && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLogout}
-                  loading={loggingOut}
-                  disabled={disableLogout}
-                  className="w-full justify-start border border-border-stone text-text-secondary hover:border-danger/50 hover:bg-danger/10 hover:text-text-primary"
+            <>
+              <ThemeToggle />
+              <div className="space-y-3 rounded-xl border border-border-stone bg-surface-2/70 p-3">
+                <Link
+                  href="/profile"
+                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                 >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Log out
-                </Button>
-              )}
-            </div>
+                  <Avatar
+                    name={displayName}
+                    domain={viewer?.domain}
+                    role={viewer?.role}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-text-primary">
+                      {displayName}
+                    </p>
+                    {viewer?.role && (
+                      <div className="mt-1">
+                        <RoleBadge
+                          role={viewer.role}
+                          className="px-2 py-0 text-[10px]"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </Link>
+                {configured && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleLogout}
+                    loading={loggingOut}
+                    disabled={disableLogout}
+                    className="w-full justify-start border border-border-stone text-text-secondary hover:border-danger-border hover:bg-danger-soft hover:text-danger-text"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Log out
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </div>
       </aside>
@@ -534,6 +539,13 @@ export function AppShell({
                   </div>
                 </div>
               ))}
+
+              <div className="space-y-2 border-t border-border-stone pt-3">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+                  Theme
+                </p>
+                <ThemeToggle />
+              </div>
 
               {configured && (
                 <div className="border-t border-border-stone pt-3">

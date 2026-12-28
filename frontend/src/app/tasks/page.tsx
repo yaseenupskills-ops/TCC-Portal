@@ -368,7 +368,7 @@ export default function MyTasksPage() {
                                     : "General"}
                                 </span>
                                 {overdue && (
-                                  <span className="inline-flex items-center rounded-full border border-vermilion/80 bg-vermilion/25 px-2 py-0.5 text-[11px] font-semibold text-red-200">
+                                  <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger-text">
                                     Overdue
                                   </span>
                                 )}
@@ -389,7 +389,7 @@ export default function MyTasksPage() {
                                 <span
                                   className={
                                     overdue
-                                      ? "font-medium text-red-200"
+                                      ? "font-medium text-danger-text"
                                       : "text-stone-text/90"
                                   }
                                 >
@@ -520,7 +520,7 @@ export default function MyTasksPage() {
                               )}
 
                               {row.status === "done" && (
-                                <p className="mt-3 text-[11px] font-medium text-emerald-300">
+                                <p className="mt-3 text-[11px] font-medium text-success-text">
                                   ✓ {getTaskStatusLabel(row.status)}
                                 </p>
                               )}

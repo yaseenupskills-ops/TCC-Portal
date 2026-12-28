@@ -26,10 +26,10 @@ export function Toast({ toast, onDismiss }: ToastProps) {
 
   const toneClasses =
     toast.tone === "success"
-      ? "border-emerald-500/60 bg-stone-surface text-emerald-200"
+      ? "border-success-border bg-surface-2 text-success-text"
       : toast.tone === "error"
-        ? "border-vermilion/80 bg-stone-surface text-red-200"
-        : "border-gold/60 bg-stone-surface text-gold";
+        ? "border-danger-border bg-surface-2 text-danger-text"
+        : "border-gold-border bg-surface-2 text-gold-text";
 
   return (
     <div

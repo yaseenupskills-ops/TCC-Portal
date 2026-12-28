@@ -10,7 +10,7 @@ interface ProgressBarProps {
 export function ProgressBar({
   value,
   label,
-  accentColor = "#2a9d8f",
+  accentColor = "var(--teal)",
   className,
 }: ProgressBarProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));

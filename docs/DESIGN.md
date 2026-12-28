@@ -1,115 +1,69 @@
-# TCC Portal — Design System ("Etched in Stone")
+# TCC Portal — Design System
 
-This document is the source of truth for the visual language, design tokens, and shared UI primitives used across `frontend/`.
+This document is the source of truth for the semantic colour tokens, themes, typography, and shared UI primitives used across `frontend/`.
 
 ## Design direction
-Dark, calm, and tactile — as if the interface is carved from warm dark stone with subtle gold inlays.
+Calm, matte, tactile surfaces in both **Dark** and **Light** modes with clear contrast and restrained accents.
 
-- **Do:** matte stone surfaces, hairline borders with a faint top inner highlight, muted earthy domain hues, crisp typography, generous spacing, tabular numerals for numbers, smooth 150–250ms transitions.
-- **Do not:** neon accents, outer glows, gradient-on-black backgrounds, temple or kolam imagery, emojis as icons, or heavy drop shadows.
+- **Accent rule:** Primary actions are **vermilion**; stars and achievements are **gold**; success and positive states are **teal**. Use at most these three accents in any single component.
+- **Do not:** gradients, outer glows, neon accents, temple or kolam imagery, emojis as icons, or hard-coded hex/rgb colours in components.
 
-## Color tokens
-Defined as CSS variables in `frontend/src/app/globals.css` and exposed to Tailwind v4 via `@theme inline`.
+## Semantic colour tokens (`frontend/src/app/globals.css`)
+All themes are controlled via `[data-theme="dark" | "light"]` on `<html>`, defaulting to the user's `prefers-color-scheme` (`System`), persisted in `localStorage("tcc-theme")`, and applied before first paint via an inline script in `layout.tsx`.
 
-### Surfaces & ink
-| Token | CSS variable | Value | Usage |
+### Core surfaces & text
+| Token | CSS variable | Dark | Light |
 |---|---|---|---|
-| App background | `--bg-app` | `#14110d` | Page canvas |
-| Surface 1 | `--surface-1` | `#1c1712` | Primary cards, sidebar, mobile header |
-| Surface 2 | `--surface-2` | `#241e17` | Nested cards, inputs, table headers, hover |
-| Surface 3 | `--surface-3` | `#2d261e` | Active pills, pressed states, skeleton shimmer |
-| Hairline border | `--border-stone` | `rgba(255, 255, 255, 0.07)` | Default borders and dividers |
-| Strong border | `--border-stone-strong` | `rgba(255, 255, 255, 0.13)` | Focus/hover emphasis |
-| Etched highlight | `--etched-highlight` | `inset 0 1px 0 rgba(255, 255, 255, 0.04)` | Top inner edge on raised surfaces |
-| Text primary | `--text-primary` | `#f3ece1` | Headings, body copy |
-| Text secondary | `--text-secondary` | `#b9ad9c` | Descriptions, metadata |
-| Text muted | `--text-muted` | `#8a7f70` | Labels, placeholders, timestamps |
+| App background | `--bg-app` | `#121212` | `#f7f3ec` |
+| Surface 1 | `--surface-1` | `#1b1b1d` | `#ffffff` |
+| Surface 2 | `--surface-2` | `#252528` | `#efe9dd` |
+| Surface 3 | `--surface-3` | `#2e2e33` | `#e6dfd0` |
+| Border | `--border-stone` | `#2e2e33` | `#e3dccd` |
+| Strong border | `--border-stone-strong` | `#3d3d44` | `#cfc6b4` |
+| Primary text | `--text-primary` | `#f2f0ec` (15.1:1) | `#1d1a16` (17.3:1) |
+| Secondary text | `--text-secondary` | `#b4b0a8` (8.0:1) | `#4d463d` (9.3:1) |
+| Muted text | `--text-muted` | `#9a968e` (5.8:1) | `#686055` (5.1:1 on `surface-2`)* |
 
-### Semantic accents
-| Token | CSS variable | Value | Usage |
+> \*Light muted text was deepened from `#7a7165` (3.97:1 on `surface-2`) to `#686055` so every surface passes WCAG AA (`≥ 4.5:1`).
+
+### Brand & semantic accents
+| Token | Dark | Light | AA note |
 |---|---|---|---|
-| Vermilion | `--accent-vermilion` | `#a8391f` | Primary actions, Lead role badge |
-| Vermilion hover | `--accent-vermilion-hover` | `#c0452a` | Hover state for primary buttons |
-| Gold | `--accent-gold` | `#c9a24b` | Stars, rank, achievements, President/Core accents |
-| Teal | `--accent-teal` | `#1c6e68` | Active status surface, positive indicators |
-| Teal text | `--accent-teal-text` | `#2a9d8f` | Accessible teal text on dark stone |
-| Warning amber | `--accent-amber` | `#d49a42` | Pending status, overdue/warning states |
-| Danger red | `--accent-danger` | `#c0392b` | Destructive actions, removed status, errors |
+| `--primary` (vermilion button fill) | `#c93f24` (hover `#d9482b`)* | `#b3351b` (hover `#9a2c16`) | White text: **4.98:1** dark, **6.10:1** light |
+| `--primary-text` | `#e05a3e` | `#9e2d16` | **4.67:1** on dark `surface-1` |
+| `--gold` (fills / stars) | `#d4a84b` | `#a87b12` | Dark ink on fill: **8.48:1** dark, **4.55:1** light |
+| `--gold-text` | `#d4a84b` (7.8:1) | `#835e06` (4.9:1 on `surface-2`)* | Deepened in light mode for small text AA |
+| `--teal` / `--success` | `#2fa39a` (5.6:1) | `#12766f` (5.5:1) | AA on both themes |
+| `--warning` | `#e0a43a` (7.8:1) | `#9a6700` (4.9:1) | AA on both themes |
+| `--danger` | `#e5534b` (4.6:1) | `#b42318` (6.6:1) | AA on both themes |
 
-### Domain accents
-Muted earthy hues used **only** for domain badges, avatars, and thin card top accent strips. Core Team roles (`president`, `vice_president`, `secretary`, `treasurer`) always display **Core Team** with gold (`#c9a24b`).
+> \*Deepened slightly in the same hue to satisfy WCAG AA `≥ 4.5:1` for normal text (dark `#d9482b` with white is 4.28:1; light `#a87b12` text on white is 3.81:1).
 
-| Team | Hex |
-|---|---|
-| Design Team | `#b86f60` (muted terracotta) |
-| R&D Team | `#6b82a8` (muted slate) |
-| OLPR Team | `#b58b4e` (muted bronze) |
-| Marketing Team | `#9b6b84` (muted mauve) |
-| Media Team | `#78946e` (muted sage) |
-| Content Team | `#b89762` (muted sandstone) |
-| Technical Team | `#2a9d8f` (muted teal) |
-| Core Team | `#c9a24b` (gold) |
+### Domain accents (muted, distinct, light + dark variants)
+Used **only** for domain badges, avatars, and thin card top strips. Core Team roles always display **Core Team** in gold (`var(--gold)`).
+
+| Team | CSS variable | Dark | Light |
+|---|---|---|---|
+| Design Team | `--domain-design` | `#d97e6e` (5.9:1) | `#9e4738` (6.2:1) |
+| R&D Team | `--domain-rnd` | `#7ea0cc` (6.4:1) | `#3b5984` (7.1:1) |
+| OLPR Team | `--domain-olpr` | `#c99d55` (6.9:1) | `#7f5a18` (6.2:1) |
+| Marketing Team | `--domain-marketing` | `#b982a1` (5.5:1) | `#7c4163` (7.5:1) |
+| Media Team | `--domain-media` | `#8cb080` (7.1:1) | `#42643a` (6.7:1) |
+| Content Team | `--domain-content` | `#d2a866` (7.8:1) | `#855e1c` (5.8:1) |
+| Technical Team | `--domain-technical` | `#2fa39a` (5.6:1) | `#12766f` (5.5:1) |
 
 ## Badges
-- **Role badges**
-  - `President`: gold filled (`#c9a24b` surface, `#14110d` ink)
-  - `Vice President` / `Secretary` / `Treasurer`: gold outline
-  - `Lead`: vermilion filled (`#a8391f` surface, `#f3ece1` ink)
-  - `Co-Lead`: vermilion outline
-  - `Member`: neutral outline/surface
-- **Status badges**
-  - `pending`: amber
-  - `active`: teal
-  - `removed`: danger red
+- **Role badges:** `President` gold filled, other Core roles gold outline, `Lead` vermilion filled, `Co-Lead` vermilion outline, `Member` neutral.
+- **Status badges:** `pending` warning amber, `active` teal, `removed` danger red.
+- **QR code card:** intentionally keeps crisp `#ffffff` background and `#121212` modules in both themes for reliable phone camera scanning.
 
-## Typography
-Loaded via `next/font/google` in `frontend/src/app/layout.tsx`:
-- **Inter (`--font-inter`)** — all UI text (`font-sans`).
-- **Arima (`--font-arima`)** — Tamil text (`font-tamil`, always paired with `lang="ta"`).
-- **Cormorant Garamond italic (`--font-display`)** — small display accents only (taglines, subtitles, empty states).
-- **Scale:** `12px / 14px / 16px / 20px / 24px / 32px`. Use `tabular-nums` on every stat, rank, percentage, and date/count column.
+## Theme toggle (`frontend/src/components/ThemeToggle.tsx`)
+- 3-way segmented control: **System** / **Light** / **Dark**.
+- Shown in the desktop sidebar footer (compact icon cycler when collapsed) and in the mobile **More** sheet.
+- Defaults to `System`, persists to `localStorage("tcc-theme")`, responds live to OS theme changes when set to `System`, and applies before first paint with zero flash.
 
-## Elevation, radius & spacing
-- **Spacing grid:** 4px / 8px multiples (`gap-2`, `gap-3`, `gap-4`, `p-5`, `p-6`).
-- **Radius:** `12px` (`rounded-xl`) for controls/inputs/buttons/nested surfaces; `16px` (`rounded-2xl`) for cards and modals.
-- **Shadows:** soft layered dark shadows paired with the etched inner top highlight.
-
-## Libraries
-Only the following UI libraries are allowed:
-- Radix UI primitives (shadcn/ui style): `@radix-ui/react-dialog`, `@radix-ui/react-tabs`, `@radix-ui/react-slot`
-- `lucide-react` (icons)
-- `sonner` (toasts)
-- `clsx` + `tailwind-merge` (`cn()` helper)
-
-## Shared components (`frontend/src/components/ui/`)
-- `Button` — `primary`, `secondary`, `ghost`, `danger`; sizes `sm`, `md`, `lg`, `icon`; `loading` spinner state; 44px minimum touch target on `md`/`lg`.
-- `Input`, `Textarea`, `Select` — wrapped fields with label, optional hint, and accessible inline error text.
-- `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` — etched stone surface with optional thin `accentColor` top strip.
-- `Badge` — variants for neutral, vermilion/outline, gold/outline, teal, amber, danger, plus domain/role/status helpers.
-- `Avatar` — member initials with muted domain (or Core Team gold) tint.
-- `Tabs` — Radix Tabs themed in stone.
-- `Dialog` & `Sheet` — Radix Dialog themed for centered modals and slide-over/bottom mobile sheets.
-- `Skeleton` — subtle stone shimmer matching final geometry (prevents layout shift).
-- `EmptyState` — Lucide icon, title, Cormorant italic or muted description, optional action.
-- `StatCard` — label, tabular numeric value, subtle icon, optional footnote or link.
-- `ProgressBar` — thin stone track with accessible `role="progressbar"`.
-- `PageHeader` — title, optional subtitle (or italic accent), and right-aligned actions.
-- `DataTable` — semantic `<table>` on `md+` screens that automatically transforms into stacked cards below `md`.
-- `Toaster` — Sonner toast provider themed to stone tokens.
-
-## Navigation & App Shell
-- **Desktop (`lg+`):** collapsible left sidebar (`248px` expanded / `76px` collapsed) with grouped navigation:
-  - **Member:** Home (`/`), Profile (`/profile`), Upload (`/upload`), My uploads (`/uploads`), Leaderboard (`/leaderboard`), Attendance (`/attendance`), Tasks (`/tasks`).
-  - **Manage (managers only):** Members (`/members`), Review (`/review`), Sessions (`/sessions`), Manage tasks (`/tasks/manage`).
-  - **Club (Core only):** Audit (`/audit`).
-  - Footer: avatar, name, role badge, and log out button.
-- **Mobile (`< lg`):** sticky top bar + fixed bottom tab bar (**Home**, **Upload**, **Tasks**, **Profile**, **More** sheet with remaining Member/Manage/Club links and log out).
-- `pending` and `removed` users never see navigation links; they are shown a full split-layout status screen with a Log out button (and **Check again** for `pending`).
-
-## Motion & Accessibility
-- Target WCAG AA contrast across all text/surface pairs.
-- Visible focus rings (`focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-app`).
-- Full keyboard navigation inside Radix Dialogs, Sheets, and Tabs.
-- Minimum `44px` tap targets on primary interactive controls on mobile.
-- Transitions limited to `150ms–250ms` (hover, focus, subtle page fade).
-- Respect `prefers-reduced-motion: reduce` globally in `globals.css`.
+## Typography, elevation & motion
+- **Inter** (`font-sans`) for UI, **Arima** (`font-tamil`, `lang="ta"`) for Tamil, **Cormorant Garamond italic** (`font-display`) for subtle display accents.
+- Scale: `12 / 14 / 16 / 20 / 24 / 32px` with `tabular-nums` for all numeric stats.
+- Radii: `12px` controls, `16px` cards/dialogs. Subtle non-glow shadows.
+- Transitions: `150–250ms` only, respecting `prefers-reduced-motion`.

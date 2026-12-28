@@ -1,4 +1,4 @@
-import { getDomainAccent } from "@/lib/domains";
+import { getDomainAccent, getDomainSoftAccent } from "@/lib/domains";
 import { isCore, type ClubRole } from "@/lib/roles";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -25,6 +25,7 @@ export function Avatar({
 }: AvatarProps) {
   const core = isCore(role as ClubRole | null | undefined);
   const accent = getDomainAccent(domain, core);
+  const softAccent = getDomainSoftAccent(domain, core);
 
   return (
     <div
@@ -35,9 +36,9 @@ export function Avatar({
         className,
       )}
       style={{
-        backgroundColor: `${accent}24`,
-        borderColor: `${accent}66`,
-        color: core ? "#e2c374" : "#f3ece1",
+        backgroundColor: softAccent,
+        borderColor: accent,
+        color: core ? "var(--gold-text)" : "var(--text-primary)",
       }}
     >
       {getInitials(name)}

@@ -217,9 +217,9 @@ export default function ProfilePage() {
       )}
 
       {configured && !authLoading && (authError || error) && (
-        <Card accentColor="#c0392b">
+        <Card accentColor="var(--danger)">
           <CardContent className="flex flex-col items-start gap-3 p-6">
-            <div className="flex items-center gap-2 text-[#ef8d82]">
+            <div className="flex items-center gap-2 text-danger-text">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
               <h2 className="text-base font-semibold text-text-primary">
                 Could not load profile
@@ -285,7 +285,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-stone bg-bg-app px-4 py-3.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]">
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-stone bg-bg-app px-4 py-3.5">
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-widest text-text-muted">
                       Member Code

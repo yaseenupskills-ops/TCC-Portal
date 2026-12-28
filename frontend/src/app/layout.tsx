@@ -30,13 +30,22 @@ export const metadata: Metadata = {
     "Member portal for the Tamil Computing Club (TCC) — profiles, work uploads, QR attendance, and weekly tasks.",
 };
 
+/**
+ * Runs synchronously before first paint so there is zero flash of the wrong theme.
+ */
+const THEME_INIT_SCRIPT = `(function(){try{var k="tcc-theme";var p=localStorage.getItem(k);var t=(p==="light"||p==="dark")?p:(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${arima.variable} ${cormorant.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-bg-app text-text-primary font-sans selection:bg-vermilion/40 selection:text-text-primary">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-bg-app text-text-primary font-sans selection:bg-primary/25 selection:text-text-primary">
         {children}
         <Toaster />
       </body>

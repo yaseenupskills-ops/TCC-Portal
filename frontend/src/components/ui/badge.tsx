@@ -1,5 +1,9 @@
 import type { HTMLAttributes } from "react";
-import { formatDomainLabel, getDomainAccent } from "@/lib/domains";
+import {
+  formatDomainLabel,
+  getDomainAccent,
+  getDomainSoftAccent,
+} from "@/lib/domains";
 import {
   formatRoleLabel,
   getRoleBadgeClasses,
@@ -24,17 +28,15 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const badgeVariants: Record<BadgeVariant, string> = {
-  neutral:
-    "border border-[rgba(255,255,255,0.12)] bg-surface-2 text-text-secondary",
-  gold: "border border-gold bg-gold text-[#14110d] font-semibold",
-  "gold-outline": "border border-gold/60 bg-transparent text-gold",
-  vermilion:
-    "border border-vermilion bg-vermilion text-text-primary font-semibold",
+  neutral: "border border-border-stone-strong bg-surface-2 text-text-secondary",
+  gold: "border border-gold bg-gold text-gold-fg font-semibold",
+  "gold-outline": "border border-gold-border bg-transparent text-gold-text",
+  vermilion: "border border-primary bg-primary text-primary-fg font-semibold",
   "vermilion-outline":
-    "border border-vermilion/80 bg-transparent text-[#e2856e]",
-  teal: "border border-teal/70 bg-teal/20 text-teal-text",
-  amber: "border border-amber/60 bg-amber/15 text-amber",
-  danger: "border border-danger/70 bg-danger/20 text-[#ef8d82]",
+    "border border-primary-border bg-transparent text-primary-text",
+  teal: "border border-teal-border bg-teal-soft text-teal-text",
+  amber: "border border-warning-border bg-warning-soft text-warning-text",
+  danger: "border border-danger-border bg-danger-soft text-danger-text",
 };
 
 export function Badge({
@@ -87,16 +89,19 @@ export function DomainBadge({
 }) {
   const core = isCore(role as ClubRole | null | undefined);
   const accent = getDomainAccent(domain, core);
+  const softAccent = getDomainSoftAccent(domain, core);
 
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
-        core
-          ? "border-gold/55 bg-gold/10 text-gold"
-          : "border-[rgba(255,255,255,0.1)] bg-surface-2 text-text-primary",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-stone px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-text-primary",
+        core && "text-gold-text border-gold-border",
         className,
       )}
+      style={{
+        backgroundColor: softAccent,
+        borderColor: core ? "var(--gold-border)" : "var(--border-stone-strong)",
+      }}
     >
       <span
         className="h-1.5 w-1.5 rounded-full shrink-0"
