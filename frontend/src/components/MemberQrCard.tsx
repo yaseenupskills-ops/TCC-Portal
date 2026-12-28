@@ -72,7 +72,7 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col items-center">
-        <div className="flex aspect-square w-full max-w-[232px] items-center justify-center rounded-2xl border border-gold-border bg-[#ffffff] p-3">
+        <div className="flex aspect-square w-full max-w-[232px] items-center justify-center rounded-[20px] border-2 border-border-stone-strong bg-[#ffffff] p-3">
           {error ? (
             <p className="px-4 text-center text-xs text-danger">{error}</p>
           ) : qrDataUrl ? (

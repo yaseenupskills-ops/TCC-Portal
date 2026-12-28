@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
+import { Button, EmptyState } from "@/components/ui";
 import { formatDomainLabel } from "@/lib/domains";
 import { getSupabaseClient, type UploadItem } from "@/lib/supabase";
 import { useAuthSession } from "@/lib/use-auth-session";
@@ -249,27 +250,16 @@ export default function MyUploadsPage() {
       {configured && !isLoading && !authError && !error && userId && (
         <>
           {uploads.length === 0 ? (
-            <section className="rounded-2xl border border-stone-border bg-stone-surface p-8 text-center shadow-lg shadow-black/25">
-              <div
-                className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-gold"
-                aria-hidden="true"
-              >
-                <StarIcon className="h-6 w-6" />
-              </div>
-              <h2 className="mt-4 text-lg font-semibold text-stone-text">
-                No uploads yet
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-sm text-stone-muted">
-                Upload a certificate or share a project link to start earning
-                stars on the leaderboard.
-              </p>
-              <Link
-                href="/upload"
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-vermilion px-5 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
-              >
-                Upload your first item
-              </Link>
-            </section>
+            <EmptyState
+              illustration="no-uploads"
+              title="No uploads yet"
+              description="Upload a certificate or share a project link to start earning stars on the leaderboard."
+              action={
+                <Button asChild variant="primary">
+                  <Link href="/upload">Upload your first item</Link>
+                </Button>
+              }
+            />
           ) : (
             <ul className="space-y-3" aria-label="Uploaded items">
               {uploads.map((item) => {

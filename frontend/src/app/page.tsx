@@ -8,7 +8,7 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardCheck,
-  FolderOpen,
+  Flame,
   QrCode,
   Star,
   Trophy,
@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
-  Avatar,
   Badge,
   Button,
   Card,
@@ -27,11 +26,13 @@ import {
   CardTitle,
   DomainBadge,
   EmptyState,
-  PageHeader,
+  Podium,
+  ProgressBar,
   Skeleton,
-  StatCard,
+  StatTile,
+  TierBadge,
 } from "@/components/ui";
-import { formatDomainLabel } from "@/lib/domains";
+import { computeAttendanceStreak, getStarTier } from "@/lib/gamification";
 import {
   getSupabaseClient,
   type LeaderboardEntry,
@@ -55,6 +56,7 @@ interface DashboardData {
   totalActive: number;
   attendedSessions: number;
   totalSessions: number;
+  streak: number;
   pendingTasks: MemberTaskAssignmentRow[];
   recentUploads: UploadItem[];
   topLeaderboard: LeaderboardEntry[];
@@ -95,20 +97,22 @@ export default function HomeDashboardPage() {
 
     async function loadDashboard() {
       try {
-        let sessionsCountQuery = supabase
+        let sessionsQuery = supabase
           .from("sessions")
-          .select("id", { count: "exact", head: true });
+          .select("id, starts_at, domain")
+          .order("starts_at", { ascending: false });
+
         if (viewerDomain) {
-          sessionsCountQuery = sessionsCountQuery.or(
+          sessionsQuery = sessionsQuery.or(
             `domain.is.null,domain.eq."${viewerDomain.replace(/"/g, '\\"')}"`,
           );
         } else {
-          sessionsCountQuery = sessionsCountQuery.is("domain", null);
+          sessionsQuery = sessionsQuery.is("domain", null);
         }
 
         const [
           leaderboardRes,
-          sessionsCountRes,
+          sessionsRes,
           attendanceRes,
           assignmentsRes,
           uploadsRes,
@@ -119,10 +123,10 @@ export default function HomeDashboardPage() {
             .eq("status", "active")
             .order("stars", { ascending: false })
             .order("full_name", { ascending: true }),
-          sessionsCountQuery,
+          sessionsQuery,
           supabase
             .from("attendance")
-            .select("id, sessions(domain)")
+            .select("session_id, sessions(domain)")
             .eq("member_id", userId),
           supabase
             .from("task_assignments")
@@ -144,25 +148,40 @@ export default function HomeDashboardPage() {
         if (!active) return;
 
         if (leaderboardRes.error) throw leaderboardRes.error;
-        if (sessionsCountRes.error) throw sessionsCountRes.error;
+        if (sessionsRes.error) throw sessionsRes.error;
         if (attendanceRes.error) throw attendanceRes.error;
         if (assignmentsRes.error) throw assignmentsRes.error;
         if (uploadsRes.error) throw uploadsRes.error;
 
+        const nowMs = Date.now();
         const allActive = (leaderboardRes.data ?? []) as LeaderboardEntry[];
         const rankIndex = allActive.findIndex((entry) => entry.id === userId);
         const me = rankIndex >= 0 ? allActive[rankIndex] : null;
 
-        const eligibleAttended = (attendanceRes.data ?? []).filter((row) => {
+        const eligibleSessions = (sessionsRes.data ?? []) as {
+          id: string;
+          starts_at: string;
+          domain: string | null;
+        }[];
+
+        const attendedIds = new Set<string>();
+        for (const row of attendanceRes.data ?? []) {
           const sess = (row as { sessions?: unknown }).sessions;
           const unwrapped = Array.isArray(sess) ? sess[0] : sess;
           const domain =
             unwrapped && typeof unwrapped === "object"
               ? ((unwrapped as { domain?: string | null }).domain ?? null)
               : null;
-          if (!domain) return true;
-          return Boolean(viewerDomain) && domain === viewerDomain;
-        }).length;
+          if (!domain || (viewerDomain && domain === viewerDomain)) {
+            attendedIds.add(row.session_id as string);
+          }
+        }
+
+        // Streak counts consecutive started sessions attended, newest backwards.
+        const startedIds = eligibleSessions
+          .filter((s) => new Date(s.starts_at).getTime() <= nowMs)
+          .map((s) => s.id);
+        const streak = computeAttendanceStreak(startedIds, attendedIds);
 
         const pendingTasks: MemberTaskAssignmentRow[] = (
           assignmentsRes.data ?? []
@@ -241,22 +260,21 @@ export default function HomeDashboardPage() {
           stars: me?.stars ?? 0,
           rank: rankIndex >= 0 ? rankIndex + 1 : null,
           totalActive: allActive.length,
-          attendedSessions: eligibleAttended,
-          totalSessions: sessionsCountRes.count ?? 0,
+          attendedSessions: attendedIds.size,
+          totalSessions: eligibleSessions.length,
+          streak,
           pendingTasks,
           recentUploads: (uploadsRes.data ?? []) as UploadItem[],
           topLeaderboard: allActive.slice(0, 5),
           attention,
-          nowMs: Date.now(),
+          nowMs,
         });
         setError(null);
       } catch (err) {
         if (!active) return;
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "Could not load your dashboard.";
-        setError(msg);
+        setError(
+          err instanceof Error ? err.message : "Could not load your dashboard.",
+        );
       } finally {
         if (active) setLoading(false);
       }
@@ -267,9 +285,17 @@ export default function HomeDashboardPage() {
     return () => {
       active = false;
     };
-  }, [configured, userId, viewerStatus, viewerDomain, isManager, isCore, reloadToken]);
+  }, [
+    configured,
+    userId,
+    viewerStatus,
+    viewerDomain,
+    isManager,
+    isCore,
+    reloadToken,
+  ]);
 
-  const firstName = fullName?.trim().split(/\s+/)[0] || "there";
+  const firstName = fullName?.trim().split(/\s+/)[0] || "Friend";
   const isLoading =
     configured &&
     (authLoading || (Boolean(userId) && viewerStatus === "active" && loading));
@@ -285,38 +311,21 @@ export default function HomeDashboardPage() {
       ).length
     : 0;
 
+  const tier = getStarTier(data?.stars ?? 0);
+
   return (
     <AppShell viewer={viewer} disableLogout={authLoading}>
-      <PageHeader
-        italicAccent="Tamil Computing Club"
-        title={`Welcome back, ${firstName}`}
-        subtitle={
-          viewerDomain
-            ? `${viewerDomain} · Your club overview at a glance.`
-            : isCore
-              ? "Core Team · Your club overview at a glance."
-              : "Your club overview at a glance."
-        }
-        actions={
-          <Button asChild variant="primary" size="sm">
-            <Link href="/upload">
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              New upload
-            </Link>
-          </Button>
-        }
-      />
-
       {isLoading && (
-        <div className="space-y-6" aria-label="Loading dashboard">
+        <div className="space-y-5" aria-label="Loading dashboard">
+          <Skeleton className="h-52 rounded-[22px]" />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[118px] rounded-2xl" />
+              <Skeleton key={i} className="h-[132px] rounded-[20px]" />
             ))}
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
-            <Skeleton className="h-72 rounded-2xl" />
-            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-72 rounded-[20px]" />
+            <Skeleton className="h-72 rounded-[20px]" />
           </div>
         </div>
       )}
@@ -326,7 +335,7 @@ export default function HomeDashboardPage() {
           <CardContent className="flex flex-col items-start gap-3 p-6">
             <div className="flex items-center gap-2 text-danger-text">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-text-primary">
+              <h2 className="font-heading text-base font-bold text-text-primary">
                 Could not load dashboard
               </h2>
             </div>
@@ -342,114 +351,184 @@ export default function HomeDashboardPage() {
 
       {configured && !isLoading && !authError && !error && data && (
         <>
-          {/* Stat cards */}
+          {/* Hero Greeting Card in deep vermilion (AA 5.01:1 with white) */}
+          <section
+            aria-label="Greeting"
+            className="animate-rise relative overflow-hidden rounded-[22px] border-2 border-primary-bottom border-b-[5px] bg-vermilion-deep p-6 text-white sm:p-7"
+          >
+            <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+              <div className="space-y-2.5 max-w-xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <TierBadge stars={data.stars} />
+                  {data.streak > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border-2 border-white/30 bg-white/15 px-2.5 py-0.5 font-heading text-xs font-bold text-white tabular-nums">
+                      <Flame className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                      {data.streak} session streak
+                    </span>
+                  )}
+                </div>
+
+                <h1
+                  lang="ta"
+                  className="font-tamil text-3xl font-bold tracking-tight sm:text-4xl"
+                >
+                  வணக்கம், {firstName}!
+                </h1>
+                <p className="text-sm font-medium text-white/90">
+                  {tier.nextLabel
+                    ? `${tier.starsToNext} more stars to reach ${tier.nextLabel} tier.`
+                    : "You reached Platinum — top tier unlocked!"}
+                </p>
+
+                <div className="max-w-sm pt-1">
+                  <div className="mb-1 flex items-center justify-between text-xs font-semibold text-white/90 tabular-nums">
+                    <span>{tier.label}</span>
+                    <span>
+                      {tier.nextStars
+                        ? `${data.stars} / ${tier.nextStars}`
+                        : `${data.stars} stars`}
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={tier.progressPercent}
+                    label="Progress to next star tier"
+                    accentColor="var(--gold)"
+                    trackColor="rgba(255,255,255,0.22)"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <Button asChild variant="gold" size="md">
+                  <Link href="/upload">
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    Upload work
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="secondary"
+                  size="md"
+                  className="bg-white text-[#1B1530] border-white border-b-[#DFD5C5] hover:bg-[#FBF7F0]"
+                >
+                  <Link href="/profile">
+                    <QrCode className="h-4 w-4" aria-hidden="true" />
+                    My QR
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </section>
+
+          {/* Four solid colour-block stat tiles */}
           <section
             aria-label="Key stats"
             className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
           >
-            <StatCard
-              label="Stars"
-              value={data.stars}
-              icon={Star}
-              accent="gold"
-              footnote="Earned from uploads"
-            />
-            <StatCard
-              label="Rank"
-              value={data.rank ? `#${data.rank}` : "—"}
-              icon={Trophy}
-              accent="gold"
-              footnote={
-                data.totalActive > 0
-                  ? `of ${data.totalActive} active`
-                  : "Active leaderboard"
-              }
-            />
-            <StatCard
-              label="Attendance"
-              value={`${attendancePct}%`}
-              icon={CalendarCheck}
-              accent="teal"
-              footnote={`${data.attendedSessions} of ${data.totalSessions} sessions`}
-            />
-            <StatCard
-              label="Tasks due"
-              value={data.pendingTasks.length}
-              icon={CheckSquare}
-              accent={overdueCount > 0 ? "vermilion" : "neutral"}
-              footnote={
-                overdueCount > 0
-                  ? `${overdueCount} overdue`
-                  : "Pending assignments"
-              }
-            />
+            <div className="animate-rise" style={{ animationDelay: "40ms" }}>
+              <StatTile
+                label="Stars"
+                value={data.stars}
+                icon={Star}
+                color="gold"
+                footnote={`${tier.label} tier`}
+              />
+            </div>
+            <div className="animate-rise" style={{ animationDelay: "80ms" }}>
+              <StatTile
+                label="Rank"
+                value={data.rank ?? "—"}
+                prefix={data.rank ? "#" : ""}
+                animateNumber={Boolean(data.rank)}
+                icon={Trophy}
+                color="violet"
+                footnote={`of ${data.totalActive} active`}
+              />
+            </div>
+            <div className="animate-rise" style={{ animationDelay: "120ms" }}>
+              <StatTile
+                label="Attendance"
+                value={attendancePct}
+                suffix="%"
+                icon={CalendarCheck}
+                color="mint"
+                footnote={`${data.attendedSessions} of ${data.totalSessions} sessions`}
+              />
+            </div>
+            <div className="animate-rise" style={{ animationDelay: "160ms" }}>
+              <StatTile
+                label="Tasks due"
+                value={data.pendingTasks.length}
+                icon={CheckSquare}
+                color="blue"
+                footnote={
+                  overdueCount > 0 ? `${overdueCount} overdue` : "Pending now"
+                }
+              />
+            </div>
           </section>
 
           {/* Manager: Needs your attention */}
           {isManager && data.attention && (
-            <section aria-labelledby="attention-heading">
-              <Card accentColor="var(--gold)">
+            <section
+              aria-labelledby="attention-heading"
+              className="animate-rise"
+              style={{ animationDelay: "200ms" }}
+            >
+              <Card accentColor="var(--orange)">
                 <CardHeader className="pb-3">
                   <CardTitle id="attention-heading">
                     Needs your attention
                   </CardTitle>
                   <CardDescription>
                     {isCore
-                      ? "Club-wide items awaiting review."
-                      : `Items awaiting review in ${viewerDomain ?? "your team"}.`}
+                      ? "Club-wide items ready for review."
+                      : `Items ready for review in ${viewerDomain ?? "your team"}.`}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-3">
                   <Link
                     href="/members"
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border-stone bg-surface-2 p-4 transition-colors duration-200 hover:border-amber/50"
+                    className="group flex items-center justify-between gap-3 rounded-[16px] border-2 border-border-stone bg-orange-soft p-4 transition hover:-translate-y-0.5"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-secondary">
+                    <div>
+                      <p className="font-heading text-xs font-bold text-orange-ink">
                         Pending approvals
                       </p>
-                      <p className="mt-1 text-2xl font-semibold text-amber tabular-nums">
+                      <p className="mt-1 font-heading text-2xl font-extrabold text-[#1B1530] tabular-nums">
                         {data.attention.pendingApprovals}
                       </p>
                     </div>
-                    <Users
-                      className="h-5 w-5 shrink-0 text-amber/80 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
+                    <Users className="h-5 w-5 text-orange-ink" aria-hidden="true" />
                   </Link>
-
                   <Link
                     href="/sessions"
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border-stone bg-surface-2 p-4 transition-colors duration-200 hover:border-teal/60"
+                    className="group flex items-center justify-between gap-3 rounded-[16px] border-2 border-border-stone bg-mint-soft p-4 transition hover:-translate-y-0.5"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-secondary">
+                    <div>
+                      <p className="font-heading text-xs font-bold text-mint-ink">
                         Open sessions
                       </p>
-                      <p className="mt-1 text-2xl font-semibold text-teal-text tabular-nums">
+                      <p className="mt-1 font-heading text-2xl font-extrabold text-[#1B1530] tabular-nums">
                         {data.attention.openSessions}
                       </p>
                     </div>
-                    <QrCode
-                      className="h-5 w-5 shrink-0 text-teal-text/80 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
+                    <QrCode className="h-5 w-5 text-mint-ink" aria-hidden="true" />
                   </Link>
-
                   <Link
                     href="/tasks/manage"
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border-stone bg-surface-2 p-4 transition-colors duration-200 hover:border-gold/50"
+                    className="group flex items-center justify-between gap-3 rounded-[16px] border-2 border-border-stone bg-violet-soft p-4 transition hover:-translate-y-0.5"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-secondary">
+                    <div>
+                      <p className="font-heading text-xs font-bold text-violet-ink">
                         Submitted tasks
                       </p>
-                      <p className="mt-1 text-2xl font-semibold text-gold tabular-nums">
+                      <p className="mt-1 font-heading text-2xl font-extrabold text-[#1B1530] tabular-nums">
                         {data.attention.submittedTasks}
                       </p>
                     </div>
                     <ClipboardCheck
-                      className="h-5 w-5 shrink-0 text-gold/80 transition-transform duration-200 group-hover:translate-x-0.5"
+                      className="h-5 w-5 text-violet-ink"
                       aria-hidden="true"
                     />
                   </Link>
@@ -458,71 +537,107 @@ export default function HomeDashboardPage() {
             </section>
           )}
 
-          {/* Middle row: Due soon + Recent uploads */}
+          {/* Top this week podium + Due soon tasks */}
           <div className="grid gap-5 lg:grid-cols-2">
-            {/* Due soon tasks */}
-            <Card>
-              <CardHeader className="flex-row items-center justify-between gap-2">
-                <div>
-                  <CardTitle>Due soon</CardTitle>
-                  <CardDescription>Pending tasks assigned to you</CardDescription>
-                </div>
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/tasks">
-                    View all
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {data.pendingTasks.length === 0 ? (
-                  <EmptyState
-                    icon={CheckSquare}
-                    title="All caught up"
-                    description="No pending tasks require your attention right now."
-                  />
-                ) : (
-                  <ul className="divide-y divide-border-stone">
-                    {data.pendingTasks.slice(0, 4).map((row) => {
-                      const overdue = isTaskOverdue(
-                        row.task?.deadline ?? null,
-                        row.status,
-                        data.nowMs,
-                      );
-                      return (
-                        <li
-                          key={row.id}
-                          className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-text-primary">
-                              {row.task?.title ?? "Untitled task"}
-                            </p>
-                            <p className="mt-0.5 text-xs text-text-secondary tabular-nums">
-                              Due: {formatDeadline(row.task?.deadline ?? null)}
-                            </p>
-                          </div>
-                          {overdue ? (
-                            <Badge variant="danger">Overdue</Badge>
-                          ) : (
-                            <Badge variant="neutral">
-                              {formatDomainLabel(row.task?.domain, "Club-wide")}
-                            </Badge>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+            <div className="animate-rise" style={{ animationDelay: "240ms" }}>
+              <Card className="h-full">
+                <CardHeader className="flex-row items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Top this week</CardTitle>
+                    <CardDescription>Our leading star earners</CardDescription>
+                  </div>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href="/leaderboard">
+                      Full board
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {data.topLeaderboard.length === 0 ? (
+                    <EmptyState
+                      illustration="empty-leaderboard"
+                      title="Podium is open"
+                      description="Be the first member on the board this week!"
+                    />
+                  ) : (
+                    <Podium
+                      entries={data.topLeaderboard.slice(0, 3)}
+                      currentUserId={userId}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
 
-            {/* Recent uploads */}
+            <div className="animate-rise" style={{ animationDelay: "280ms" }}>
+              <Card className="h-full">
+                <CardHeader className="flex-row items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Due soon</CardTitle>
+                    <CardDescription>Your pending weekly tasks</CardDescription>
+                  </div>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href="/tasks">
+                      All tasks
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {data.pendingTasks.length === 0 ? (
+                    <EmptyState
+                      illustration="no-tasks"
+                      title="All caught up!"
+                      description="You have no pending tasks right now."
+                    />
+                  ) : (
+                    <ul className="divide-y-2 divide-border-stone">
+                      {data.pendingTasks.slice(0, 4).map((row) => {
+                        const overdue = isTaskOverdue(
+                          row.task?.deadline ?? null,
+                          row.status,
+                          data.nowMs,
+                        );
+                        return (
+                          <li
+                            key={row.id}
+                            className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-heading text-sm font-bold text-text-primary">
+                                {row.task?.title ?? "Untitled task"}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <DomainBadge
+                                  domain={row.task?.domain}
+                                  emptyLabel="Club-wide"
+                                />
+                                <span className="text-xs text-text-muted tabular-nums">
+                                  {formatDeadline(row.task?.deadline ?? null)}
+                                </span>
+                              </div>
+                            </div>
+                            {overdue && <Badge variant="danger">Overdue</Badge>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          {/* Recent uploads */}
+          <div className="animate-rise" style={{ animationDelay: "320ms" }}>
             <Card>
               <CardHeader className="flex-row items-center justify-between gap-2">
                 <div>
                   <CardTitle>Recent uploads</CardTitle>
-                  <CardDescription>Your latest certificates and work</CardDescription>
+                  <CardDescription>
+                    Your latest certificates and projects
+                  </CardDescription>
                 </div>
                 <Button asChild variant="ghost" size="sm">
                   <Link href="/uploads">
@@ -534,24 +649,24 @@ export default function HomeDashboardPage() {
               <CardContent>
                 {data.recentUploads.length === 0 ? (
                   <EmptyState
-                    icon={FolderOpen}
+                    illustration="no-uploads"
                     title="No uploads yet"
-                    description="Share a certificate or project to begin earning stars."
+                    description="Share your first certificate or project to earn stars!"
                     action={
-                      <Button asChild variant="secondary" size="sm">
+                      <Button asChild variant="primary" size="sm">
                         <Link href="/upload">Upload work</Link>
                       </Button>
                     }
                   />
                 ) : (
-                  <ul className="divide-y divide-border-stone">
+                  <ul className="divide-y-2 divide-border-stone">
                     {data.recentUploads.map((item) => (
                       <li
                         key={item.id}
-                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-text-primary">
+                          <p className="truncate font-heading text-sm font-bold text-text-primary">
                             {item.title}
                           </p>
                           <p className="mt-0.5 text-xs text-text-secondary tabular-nums">
@@ -560,7 +675,7 @@ export default function HomeDashboardPage() {
                           </p>
                         </div>
                         <Badge
-                          variant={item.stars_awarded > 0 ? "gold-outline" : "neutral"}
+                          variant={item.stars_awarded > 0 ? "gold" : "neutral"}
                           className="tabular-nums"
                         >
                           <Star className="h-3 w-3" aria-hidden="true" />
@@ -573,85 +688,6 @@ export default function HomeDashboardPage() {
               </CardContent>
             </Card>
           </div>
-
-          {/* Top 5 leaderboard */}
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-2">
-              <div>
-                <CardTitle>Top 5 leaderboard</CardTitle>
-                <CardDescription>Highest-scoring active members</CardDescription>
-              </div>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/leaderboard">
-                  Full board
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {data.topLeaderboard.length === 0 ? (
-                <EmptyState
-                  icon={Trophy}
-                  title="Leaderboard is quiet"
-                  description="Approved members will appear here once they start earning stars."
-                />
-              ) : (
-                <ol className="divide-y divide-border-stone">
-                  {data.topLeaderboard.map((entry, idx) => {
-                    const isMe = entry.id === userId;
-                    return (
-                      <li
-                        key={entry.id}
-                        className={`flex items-center gap-3 py-3 first:pt-0 last:pb-0 ${
-                          isMe ? "rounded-xl bg-surface-2/60 px-2.5 -mx-2.5" : ""
-                        }`}
-                      >
-                        <span
-                          className={`w-6 shrink-0 text-center font-mono text-sm font-semibold tabular-nums ${
-                            idx === 0 ? "text-gold" : "text-text-muted"
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                        <Avatar
-                          name={entry.full_name}
-                          domain={entry.domain}
-                          role={entry.role}
-                          size="sm"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-medium text-text-primary">
-                              {entry.full_name}
-                            </p>
-                            {isMe && (
-                              <Badge variant="gold-outline" className="px-2 py-0 text-[10px]">
-                                You
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs text-text-muted">
-                              {entry.member_code}
-                            </span>
-                            <DomainBadge
-                              role={entry.role}
-                              domain={entry.domain}
-                              className="px-2 py-0 text-[10px]"
-                            />
-                          </div>
-                        </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-sans text-sm font-semibold text-gold tabular-nums">
-                          <Star className="h-3.5 w-3.5" aria-hidden="true" />
-                          {entry.stars}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </CardContent>
-          </Card>
         </>
       )}
     </AppShell>

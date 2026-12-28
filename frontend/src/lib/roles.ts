@@ -77,17 +77,17 @@ export function getRoleBadgeClasses(
 ): string {
   switch (role) {
     case "president":
-      return "border border-gold bg-gold text-gold-fg font-semibold";
+      return "border-2 border-gold-deep bg-gold text-gold-fg font-bold";
     case "vice_president":
     case "secretary":
     case "treasurer":
-      return "border border-gold-border bg-transparent text-gold-text";
+      return "border-2 border-gold-border bg-gold-soft text-gold-text font-semibold";
     case "lead":
-      return "border border-primary bg-primary text-primary-fg font-semibold";
+      return "border-2 border-primary-bottom bg-primary text-primary-fg font-bold";
     case "co_lead":
-      return "border border-primary-border bg-transparent text-primary-text";
+      return "border-2 border-primary-border bg-primary-soft text-primary-text font-semibold";
     default:
-      return "border border-border-stone-strong bg-surface-2 text-text-secondary";
+      return "border-2 border-border-stone bg-surface-2 text-text-secondary font-semibold";
   }
 }
 

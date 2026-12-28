@@ -4,6 +4,7 @@ export {
   DomainBadge,
   RoleBadge,
   StatusBadge,
+  TierBadge,
   type BadgeProps,
   type BadgeVariant,
 } from "./badge";
@@ -22,6 +23,7 @@ export {
   CardTitle,
   type CardProps,
 } from "./card";
+export { CountUp } from "./count-up";
 export { DataTable, type DataTableColumn } from "./data-table";
 export {
   Dialog,
@@ -48,9 +50,17 @@ export {
   type SelectProps,
   type TextareaProps,
 } from "./field";
+export {
+  CommunityHeroIllustration,
+  Illustration,
+  type IllustrationName,
+} from "./illustrations";
 export { PageHeader } from "./page-header";
+export { Podium } from "./podium";
 export { ProgressBar } from "./progress-bar";
+export { ProgressRing } from "./progress-ring";
 export { Skeleton } from "./skeleton";
 export { StatCard } from "./stat-card";
+export { StatTile, type StatTileColor } from "./stat-tile";
 export { Toaster } from "./toaster";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";

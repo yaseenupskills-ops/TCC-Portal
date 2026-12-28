@@ -10,10 +10,6 @@ export const DOMAINS = [
 
 export type DomainName = (typeof DOMAINS)[number];
 
-/**
- * Semantic CSS variable references so domain accents switch automatically
- * between Light and Dark themes without JS re-renders.
- */
 export const DOMAIN_ACCENTS: Record<DomainName, string> = {
   "Design Team": "var(--domain-design)",
   "R&D Team": "var(--domain-rnd)",
@@ -34,8 +30,19 @@ export const DOMAIN_SOFT_ACCENTS: Record<DomainName, string> = {
   "Technical Team": "var(--domain-technical-soft)",
 };
 
+export const DOMAIN_INK_ACCENTS: Record<DomainName, string> = {
+  "Design Team": "var(--domain-design-ink)",
+  "R&D Team": "var(--domain-rnd-ink)",
+  "OLPR Team": "var(--domain-olpr-ink)",
+  "Marketing Team": "var(--domain-marketing-ink)",
+  "Media Team": "var(--domain-media-ink)",
+  "Content Team": "var(--domain-content-ink)",
+  "Technical Team": "var(--domain-technical-ink)",
+};
+
 export const CORE_TEAM_ACCENT = "var(--gold)";
 export const CORE_TEAM_SOFT_ACCENT = "var(--gold-soft)";
+export const CORE_TEAM_INK_ACCENT = "var(--gold-text)";
 
 export const DOMAIN_OPTIONS = DOMAINS.map((name) => ({
   value: name,
@@ -75,4 +82,28 @@ export function getDomainSoftAccent(
   if (isCoreRole) return CORE_TEAM_SOFT_ACCENT;
   if (isValidDomain(domain)) return DOMAIN_SOFT_ACCENTS[domain];
   return "var(--surface-2)";
+}
+
+export function getDomainInkAccent(
+  domain: string | null | undefined,
+  isCoreRole = false,
+): string {
+  if (isCoreRole) return CORE_TEAM_INK_ACCENT;
+  if (isValidDomain(domain)) return DOMAIN_INK_ACCENTS[domain];
+  return "var(--text-secondary)";
+}
+
+/** Ensures white/dark ink on solid domain avatar fills passes WCAG AA. */
+export function getDomainOnSolidInk(
+  domain: string | null | undefined,
+  isCoreRole = false,
+): string {
+  if (isCoreRole) return "#1B1530";
+  switch (domain) {
+    case "R&D Team":
+    case "Technical Team":
+      return "#FFFFFF";
+    default:
+      return "#1B1530";
+  }
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
+import { CountUp } from "@/components/ui/count-up";
 import { DOMAIN_OPTIONS, type DomainValue } from "@/lib/domains";
 import {
   getSupabaseClient,
@@ -236,6 +237,30 @@ export default function UploadPage() {
           starsAwarded: inserted.stars_awarded,
         });
         resetForm();
+
+        if (
+          inserted.stars_awarded > 0 &&
+          typeof window !== "undefined" &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          import("canvas-confetti")
+            .then(({ default: confetti }) => {
+              confetti({
+                particleCount: 70,
+                spread: 65,
+                origin: { y: 0.65 },
+                colors: [
+                  "#FF5A36",
+                  "#FFC53D",
+                  "#7C5CFF",
+                  "#2DD4A7",
+                  "#3B82F6",
+                  "#FF5C8A",
+                ],
+              });
+            })
+            .catch(() => {});
+        }
       }
     } catch (err) {
       setError(formatUploadError(err));
@@ -298,10 +323,20 @@ export default function UploadPage() {
                   }`}
                 />
                 <div className="space-y-2">
-                  <p className="font-semibold text-stone-text">
-                    {success.starsAwarded > 0
-                      ? `You earned ${success.starsAwarded} stars`
-                      : "Daily star limit reached, upload saved with 0 stars"}
+                  <p className="font-heading text-base font-bold text-text-primary">
+                    {success.starsAwarded > 0 ? (
+                      <>
+                        You earned{" "}
+                        <CountUp
+                          value={success.starsAwarded}
+                          durationMs={600}
+                          className="text-gold-text tabular-nums"
+                        />{" "}
+                        stars
+                      </>
+                    ) : (
+                      "Daily star limit reached, upload saved with 0 stars"
+                    )}
                   </p>
                   <p className="text-xs text-stone-muted">
                     Saved <span className="text-stone-text">{success.title}</span>.

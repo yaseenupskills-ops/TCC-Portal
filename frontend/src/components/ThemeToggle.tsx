@@ -13,17 +13,17 @@ const OPTIONS: readonly {
   label: string;
   icon: typeof Monitor;
 }[] = [
-  { value: "system", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
 ];
 
 function resolveTheme(pref: ThemePreference): "light" | "dark" {
   if (pref === "light" || pref === "dark") return pref;
-  if (typeof window === "undefined") return "dark";
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 function applyTheme(pref: ThemePreference) {
@@ -36,26 +36,25 @@ interface ThemeToggleProps {
 }
 
 export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
-  const [preference, setPreference] = useState<ThemePreference>("system");
+  const [preference, setPreference] = useState<ThemePreference>("light");
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === "light" || saved === "dark" || saved === "system") {
-        // Hydrate persisted theme preference after mount without SSR mismatch.
         queueMicrotask(() => setPreference(saved));
         applyTheme(saved);
       } else {
-        applyTheme("system");
+        applyTheme("light");
       }
     } catch {
-      applyTheme("system");
+      applyTheme("light");
     }
   }, []);
 
   useEffect(() => {
     if (preference !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
     const listener = () => applyTheme("system");
     media.addEventListener("change", listener);
     return () => media.removeEventListener("change", listener);
@@ -72,12 +71,12 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   }
 
   if (compact) {
-    const order: ThemePreference[] = ["system", "light", "dark"];
+    const order: ThemePreference[] = ["light", "dark", "system"];
     const nextPref = order[(order.indexOf(preference) + 1) % order.length];
     const CurrentIcon =
-      OPTIONS.find((opt) => opt.value === preference)?.icon ?? Monitor;
+      OPTIONS.find((opt) => opt.value === preference)?.icon ?? Sun;
     const currentLabel =
-      OPTIONS.find((opt) => opt.value === preference)?.label ?? "System";
+      OPTIONS.find((opt) => opt.value === preference)?.label ?? "Light";
 
     return (
       <button
@@ -86,7 +85,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
         title={`Theme: ${currentLabel} (click to switch)`}
         aria-label={`Theme: ${currentLabel}. Switch theme`}
         className={cn(
-          "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-stone bg-surface-2 text-text-secondary transition-colors duration-150 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
+          "inline-flex h-10 w-10 items-center justify-center rounded-[14px] border-2 border-border-stone bg-surface-1 text-text-primary transition hover:border-border-stone-strong active:translate-y-[1px]",
           className,
         )}
       >
@@ -100,7 +99,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
       role="radiogroup"
       aria-label="Color theme"
       className={cn(
-        "grid grid-cols-3 gap-1 rounded-xl border border-border-stone bg-surface-1 p-1",
+        "grid grid-cols-3 gap-1 rounded-[14px] border-2 border-border-stone bg-surface-2 p-1",
         className,
       )}
     >
@@ -115,10 +114,10 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
             aria-checked={active}
             onClick={() => selectPreference(option.value)}
             className={cn(
-              "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
+              "inline-flex min-h-8 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold transition-all duration-150",
               active
-                ? "bg-surface-3 text-text-primary border border-border-stone-strong"
-                : "text-text-muted hover:text-text-primary border border-transparent",
+                ? "bg-surface-1 text-text-primary border border-border-stone-strong shadow-[var(--shadow-stone-sm)]"
+                : "text-text-secondary hover:text-text-primary border border-transparent",
             )}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
