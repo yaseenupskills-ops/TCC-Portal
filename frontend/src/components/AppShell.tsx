@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   QrCode,
   ScrollText,
+  Settings,
   ShieldX,
   Trophy,
   Upload,
@@ -347,6 +348,19 @@ export function AppShell({
           {collapsed ? (
             <div className="flex flex-col items-center gap-2">
               <ThemeToggle compact />
+              <Link
+                href="/settings"
+                title="Settings"
+                aria-label="Account settings"
+                className={cn(
+                  "inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors",
+                  normalizedPath === "/settings"
+                    ? "border-gold-border bg-surface-3 text-gold-text"
+                    : "border-transparent text-text-muted hover:bg-surface-2 hover:text-text-primary",
+                )}
+              >
+                <Settings className="h-4 w-4" aria-hidden="true" />
+              </Link>
               <Link href="/profile" title={displayName} aria-label="View profile">
                 <Avatar
                   name={displayName}
@@ -371,7 +385,7 @@ export function AppShell({
           ) : (
             <>
               <ThemeToggle />
-              <div className="space-y-3 rounded-xl border border-border-stone bg-surface-2/70 p-3">
+              <div className="space-y-2.5 rounded-xl border border-border-stone bg-surface-2/70 p-3">
                 <Link
                   href="/profile"
                   className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
@@ -396,20 +410,38 @@ export function AppShell({
                     )}
                   </div>
                 </Link>
-                {configured && (
+                <div className="space-y-1.5">
                   <Button
-                    type="button"
+                    asChild
                     variant="ghost"
                     size="sm"
-                    onClick={handleLogout}
-                    loading={loggingOut}
-                    disabled={disableLogout}
-                    className="w-full justify-start border border-border-stone text-text-secondary hover:border-danger-border hover:bg-danger-soft hover:text-danger-text"
+                    className={cn(
+                      "w-full justify-start border",
+                      normalizedPath === "/settings"
+                        ? "border-gold-border bg-surface-3 text-gold-text"
+                        : "border-border-stone text-text-secondary hover:text-text-primary",
+                    )}
                   >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    Log out
+                    <Link href="/settings">
+                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                      Settings
+                    </Link>
                   </Button>
-                )}
+                  {configured && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleLogout}
+                      loading={loggingOut}
+                      disabled={disableLogout}
+                      className="w-full justify-start border border-border-stone text-text-secondary hover:border-danger-border hover:bg-danger-soft hover:text-danger-text"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      Log out
+                    </Button>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -542,6 +574,32 @@ export function AppShell({
 
               <div className="space-y-2 border-t border-border-stone pt-3">
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+                  Account
+                </p>
+                <SheetClose asChild>
+                  <Link
+                    href="/settings"
+                    aria-current={normalizedPath === "/settings" ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                      normalizedPath === "/settings"
+                        ? "border border-gold-border bg-surface-3 text-gold-text"
+                        : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+                    )}
+                  >
+                    <Settings
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        normalizedPath === "/settings"
+                          ? "text-gold-text"
+                          : "text-text-muted",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span>Settings</span>
+                  </Link>
+                </SheetClose>
+                <p className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
                   Theme
                 </p>
                 <ThemeToggle />

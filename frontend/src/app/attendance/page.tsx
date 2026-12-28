@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { Badge } from "@/components/ui";
 import {
   formatAttendanceError,
-  formatSessionDate,
   formatSessionDateTime,
+  isSessionUpcoming,
 } from "@/lib/attendance";
 import { formatDomainLabel } from "@/lib/domains";
 import { getSupabaseClient, type MemberAttendanceRow } from "@/lib/supabase";
@@ -53,6 +54,7 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -92,6 +94,7 @@ export default function AttendancePage() {
         ]);
 
         if (!active) return;
+        setNowMs(Date.now());
 
         if (historyRes.error) {
           throw historyRes.error;
@@ -112,6 +115,11 @@ export default function AttendancePage() {
           .filter((row) => {
             if (!row.session?.domain) return true;
             return Boolean(viewerDomain) && row.session.domain === viewerDomain;
+          })
+          .sort((a, b) => {
+            const ta = new Date(a.session?.starts_at ?? a.scanned_at).getTime();
+            const tb = new Date(b.session?.starts_at ?? b.scanned_at).getTime();
+            return tb - ta;
           });
 
         setHistory(rows);
@@ -252,11 +260,15 @@ export default function AttendancePage() {
                       <span className="inline-flex items-center rounded-full border border-teal/50 bg-teal/20 px-2 py-0.5 text-[11px] font-medium text-stone-text">
                         {formatDomainLabel(row.session?.domain, "Club-wide")}
                       </span>
+                      {row.session &&
+                        isSessionUpcoming(row.session.starts_at, nowMs) && (
+                          <Badge variant="amber">Upcoming</Badge>
+                        )}
                     </div>
                     <p className="mt-0.5 text-xs text-stone-muted">
                       {row.session
-                        ? formatSessionDate(row.session.starts_at)
-                        : formatSessionDate(row.scanned_at)}
+                        ? formatSessionDateTime(row.session.starts_at)
+                        : formatSessionDateTime(row.scanned_at)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

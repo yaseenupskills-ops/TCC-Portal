@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
+import { EditSessionDialog } from "@/components/EditSessionDialog";
+import { Badge } from "@/components/ui";
 import {
   buildAttendanceCsv,
   buildAttendanceCsvFilename,
   formatAttendanceError,
   formatSessionDateTime,
+  isSessionUpcoming,
   unwrapProfileEmbed,
 } from "@/lib/attendance";
 import { formatDomainLabel } from "@/lib/domains";
@@ -40,6 +43,8 @@ function SessionReportContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [nowMs, setNowMs] = useState(0);
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -79,6 +84,7 @@ function SessionReportContent() {
         ]);
 
         if (!active) return;
+        setNowMs(Date.now());
 
         if (sessionRes.error) {
           throw sessionRes.error;
@@ -135,7 +141,7 @@ function SessionReportContent() {
 
   function handleDownloadCsv() {
     if (!session) return;
-    const csvContent = `\uFEFF${buildAttendanceCsv(attendees)}`;
+    const csvContent = `\uFEFF${buildAttendanceCsv(attendees, session.starts_at)}`;
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -207,6 +213,9 @@ function SessionReportContent() {
                   >
                     {session.is_open ? "Open" : "Closed"}
                   </span>
+                  {isSessionUpcoming(session.starts_at, nowMs) && (
+                    <Badge variant="amber">Upcoming</Badge>
+                  )}
                   <span className="inline-flex items-center rounded-full border border-teal/60 bg-teal/20 px-2.5 py-0.5 text-xs font-medium text-stone-text">
                     {formatDomainLabel(session.domain, "Club-wide")}
                   </span>
@@ -225,6 +234,13 @@ function SessionReportContent() {
                 >
                   Scan QR
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border-stone bg-surface-2 px-4 text-xs font-medium text-text-primary transition hover:border-gold-border"
+                >
+                  Edit
+                </button>
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
@@ -334,6 +350,14 @@ function SessionReportContent() {
           )}
         </>
       )}
+      <EditSessionDialog
+        session={editing ? session : null}
+        onOpenChange={setEditing}
+        onSaved={(updated) => {
+          setNowMs(Date.now());
+          setSession(updated);
+        }}
+      />
     </AppShell>
   );
 }

@@ -13,6 +13,7 @@ export function formatSessionDate(isoString: string): string {
   if (Number.isNaN(date.getTime())) return isoString;
 
   return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -24,6 +25,7 @@ export function formatSessionDateTime(isoString: string): string {
   if (Number.isNaN(date.getTime())) return isoString;
 
   return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -41,6 +43,33 @@ export function formatScanTime(isoString: string): string {
     minute: "2-digit",
     second: "2-digit",
   }).format(date);
+}
+
+export function toSessionDatetimeLocal(isoString?: string | null): string {
+  const date = isoString ? new Date(isoString) : new Date();
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function fromSessionDatetimeLocal(localValue: string): string | null {
+  const trimmed = localValue.trim();
+  if (!trimmed) return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+export function isSessionUpcoming(
+  startsAt: string | null | undefined,
+  nowMs: number,
+): boolean {
+  if (!startsAt || !nowMs) return false;
+  const parsed = new Date(startsAt).getTime();
+  if (Number.isNaN(parsed)) return false;
+  return parsed > nowMs;
 }
 
 /**
@@ -83,7 +112,7 @@ export function formatAttendanceError(error: unknown): string {
   const lower = message.toLowerCase();
 
   if (code === "42501" || lower.includes("only leads")) {
-    return "Only leads and admins can perform this action.";
+    return "Only managers can perform this action.";
   }
   if (code === "22P02" || lower.includes("invalid input syntax for type uuid")) {
     return "Session not found.";
@@ -118,16 +147,30 @@ function escapeCsvCell(value: string): string {
   return `"${escaped}"`;
 }
 
-export function buildAttendanceCsv(rows: SessionAttendeeRow[]): string {
-  const header = ["Member ID", "Name", "Domain", "Time Scanned"]
+export function buildAttendanceCsv(
+  rows: SessionAttendeeRow[],
+  sessionStartsAt?: string,
+): string {
+  const header = [
+    "Member ID",
+    "Name",
+    "Domain",
+    "Session Date",
+    "Time Scanned",
+  ]
     .map(escapeCsvCell)
     .join(",");
+
+  const formattedSessionDate = sessionStartsAt
+    ? formatSessionDateTime(sessionStartsAt)
+    : "";
 
   const body = rows.map((row) =>
     [
       row.profile?.member_code ?? "Unknown",
       row.profile?.full_name ?? "Unknown member",
       row.profile?.domain ? formatDomainLabel(row.profile.domain) : "Not set",
+      formattedSessionDate,
       formatSessionDateTime(row.scanned_at),
     ]
       .map(escapeCsvCell)
