@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { Download, QrCode } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface MemberQrCardProps {
   memberCode: string;
@@ -19,8 +22,8 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
       margin: 2,
       errorCorrectionLevel: "M",
       color: {
-        dark: "#1c1712",
-        light: "#faf6ef",
+        dark: "#14110d",
+        light: "#f6f2ea",
       },
     })
       .then((url) => {
@@ -51,45 +54,26 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
   }
 
   return (
-    <section
-      aria-labelledby="qr-heading"
-      className="rounded-2xl border border-stone-border bg-stone-surface p-5 shadow-lg shadow-black/25"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 id="qr-heading" className="text-base font-semibold text-stone-text">
-            Attendance QR Code
-          </h2>
-          <p className="mt-0.5 text-xs text-stone-muted">
-            Show this to a lead to mark your attendance
-          </p>
+    <Card aria-labelledby="qr-heading">
+      <CardHeader className="flex-row items-start justify-between gap-3">
+        <div className="space-y-1">
+          <CardTitle id="qr-heading">Attendance QR</CardTitle>
+          <CardDescription>
+            Present this code to a lead during club meetings.
+          </CardDescription>
         </div>
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-teal/50 bg-teal/15 text-teal">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <path d="M14 14h3v3h-3z" />
-            <path d="M20 14v.01" />
-            <path d="M14 20h.01" />
-            <path d="M17 20h4v-3" />
-          </svg>
+        <span
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal/40 bg-teal/15 text-teal-text"
+          aria-hidden="true"
+        >
+          <QrCode className="h-4 w-4" />
         </span>
-      </div>
+      </CardHeader>
 
-      <div className="mt-5 flex flex-col items-center">
-        <div className="flex aspect-square w-full max-w-[240px] items-center justify-center rounded-2xl border-2 border-gold/30 bg-[#faf6ef] p-3 shadow-inner">
+      <CardContent className="flex flex-col items-center">
+        <div className="flex aspect-square w-full max-w-[232px] items-center justify-center rounded-2xl border border-gold/30 bg-[#f6f2ea] p-3">
           {error ? (
-            <p className="px-4 text-center text-xs text-[#a8391f]">{error}</p>
+            <p className="px-4 text-center text-xs text-danger">{error}</p>
           ) : qrDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -99,39 +83,27 @@ export function MemberQrCard({ memberCode }: MemberQrCardProps) {
             />
           ) : (
             <div
-              className="h-full w-full animate-pulse rounded-lg bg-[#1c1712]/10"
+              className="h-full w-full animate-pulse rounded-lg bg-[#14110d]/10"
               aria-label="Generating QR code"
             />
           )}
         </div>
 
-        <p className="mt-3 font-mono text-sm tracking-wider text-gold">
+        <p className="mt-3 font-mono text-sm tracking-wider text-gold tabular-nums">
           {memberCode}
         </p>
 
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={handleDownload}
           disabled={!qrDataUrl}
-          className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-teal/60 bg-teal/20 px-4 text-sm font-medium text-stone-text transition hover:bg-teal/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 w-full"
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-4 w-4 text-gold"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
+          <Download className="h-4 w-4 text-gold" aria-hidden="true" />
           Download PNG
-        </button>
-      </div>
-    </section>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

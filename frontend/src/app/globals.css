@@ -1,46 +1,144 @@
 @import "tailwindcss";
 
 :root {
-  --stone-bg: #1c1712;
-  --stone-surface: #251f19;
-  --stone-surface-elevated: #2e261f;
-  --stone-border: #3d332a;
-  --stone-text: #f3ece2;
-  --stone-muted: #b0a292;
-  --vermilion: #a8391f;
-  --vermilion-hover: #bd4427;
-  --gold: #c9a24b;
-  --teal: #1c6e68;
+  /* Etched in Stone — Surfaces */
+  --bg-app: #14110d;
+  --surface-1: #1c1712;
+  --surface-2: #241e17;
+  --surface-3: #2d261e;
+
+  /* Borders & etched inner edge */
+  --border-stone: rgba(255, 255, 255, 0.07);
+  --border-stone-strong: rgba(255, 255, 255, 0.13);
+  --etched-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* Text hierarchy */
+  --text-primary: #f3ece1;
+  --text-secondary: #b9ad9c;
+  --text-muted: #8a7f70;
+
+  /* Brand & semantic accents */
+  --accent-vermilion: #a8391f;
+  --accent-vermilion-hover: #c0452a;
+  --accent-gold: #c9a24b;
+  --accent-teal: #1c6e68;
+  --accent-teal-text: #2a9d8f;
+  --accent-amber: #d49a42;
+  --accent-danger: #c0392b;
+
+  /* Domain accents (muted earthy hues) */
+  --domain-design: #b86f60;
+  --domain-rnd: #6b82a8;
+  --domain-olpr: #b58b4e;
+  --domain-marketing: #9b6b84;
+  --domain-media: #78946e;
+  --domain-content: #b89762;
+  --domain-technical: #2a9d8f;
+
+  /* Elevation */
+  --shadow-stone-sm: 0 1px 2px rgba(0, 0, 0, 0.45), var(--etched-highlight);
+  --shadow-stone-md: 0 6px 18px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.5), var(--etched-highlight);
+  --shadow-stone-lg: 0 16px 36px rgba(0, 0, 0, 0.52), 0 4px 10px rgba(0, 0, 0, 0.45), var(--etched-highlight);
+
+  /* Backwards-compatible aliases for existing unmigrated pages */
+  --stone-bg: var(--bg-app);
+  --stone-surface: var(--surface-1);
+  --stone-surface-elevated: var(--surface-2);
+  --stone-border: rgba(255, 255, 255, 0.08);
+  --stone-text: var(--text-primary);
+  --stone-muted: var(--text-secondary);
+  --vermilion: var(--accent-vermilion);
+  --vermilion-hover: var(--accent-vermilion-hover);
+  --gold: var(--accent-gold);
+  --teal: var(--accent-teal);
 }
 
 @theme inline {
-  --color-stone-bg: var(--stone-bg);
-  --color-stone-surface: var(--stone-surface);
-  --color-stone-surface-elevated: var(--stone-surface-elevated);
+  /* New semantic tokens */
+  --color-bg-app: var(--bg-app);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border-stone: var(--border-stone);
+  --color-border-stone-strong: var(--border-stone-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-teal-text: var(--accent-teal-text);
+  --color-amber: var(--accent-amber);
+  --color-danger: var(--accent-danger);
+
+  /* Existing utility aliases (keeps all Stage 1-4 pages harmonized automatically) */
+  --color-stone-bg: var(--bg-app);
+  --color-stone-surface: var(--surface-1);
+  --color-stone-surface-elevated: var(--surface-2);
   --color-stone-border: var(--stone-border);
-  --color-stone-text: var(--stone-text);
-  --color-stone-muted: var(--stone-muted);
-  --color-vermilion: var(--vermilion);
-  --color-vermilion-hover: var(--vermilion-hover);
-  --color-gold: var(--gold);
-  --color-teal: var(--teal);
+  --color-stone-text: var(--text-primary);
+  --color-stone-muted: var(--text-secondary);
+  --color-vermilion: var(--accent-vermilion);
+  --color-vermilion-hover: var(--accent-vermilion-hover);
+  --color-gold: var(--accent-gold);
+  --color-teal: var(--accent-teal);
+
+  /* Typography */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-tamil: var(--font-arima), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-control: 12px;
+  --radius-card: 16px;
+}
+
+html {
+  background-color: var(--bg-app);
+  color-scheme: dark;
 }
 
 body {
-  background-color: var(--stone-bg);
-  background-image:
-    radial-gradient(circle at top left, rgba(168, 57, 31, 0.14), transparent 42%),
-    radial-gradient(circle at bottom right, rgba(28, 110, 104, 0.14), transparent 42%);
-  color: var(--stone-text);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Subtle etched surface utility */
+.stone-etched {
+  box-shadow: var(--shadow-stone-sm);
+}
+
+.stone-card {
+  background-color: var(--surface-1);
+  border: 1px solid var(--border-stone);
+  box-shadow: var(--shadow-stone-md);
+}
+
+.stone-card-raised {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-stone-strong);
+  box-shadow: var(--shadow-stone-lg);
+}
+
+/* Subtle 200ms page entrance */
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: page-fade-in 200ms ease-out both;
 }
 
 /* Dark stone native select option readability */
 select option {
-  background-color: #251f19;
-  color: #f3ece2;
+  background-color: #1c1712;
+  color: #f3ece1;
 }
 
 /* Keep html5-qrcode video responsive inside mobile cards */
@@ -48,4 +146,22 @@ select option {
   width: 100% !important;
   height: auto !important;
   display: block;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid rgba(201, 162, 75, 0.72);
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
