@@ -16,7 +16,7 @@ import {
   Skeleton,
   TierBadge,
 } from "@/components/ui";
-import { DOMAINS } from "@/lib/domains";
+import { DOMAINS, getDomainSlug } from "@/lib/domains";
 import { isCore } from "@/lib/roles";
 import { getSupabaseClient, type LeaderboardEntry } from "@/lib/supabase";
 import { formatUploadError } from "@/lib/uploads";
@@ -120,7 +120,7 @@ export default function LeaderboardPage() {
           const active = selectedDomain === domain;
           return (
             <button
-              key={domain}
+              key={domain === "all" ? "all" : getDomainSlug(domain)}
               type="button"
               role="tab"
               aria-selected={active}

@@ -5,7 +5,7 @@ import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
 import { TeamBadge } from "@/components/TeamBadge";
 import { Toast, type ToastMessage } from "@/components/Toast";
-import { DOMAINS, type DomainName } from "@/lib/domains";
+import { DOMAINS, getDomainSlug, type DomainName } from "@/lib/domains";
 import {
   formatRoleLabel,
   getAssignableRoles,
@@ -55,6 +55,11 @@ export default function MembersPage() {
   const [confirmRemoveMember, setConfirmRemoveMember] = useState<Profile | null>(
     null,
   );
+  const [confirmMakeCoLead, setConfirmMakeCoLead] = useState<Profile | null>(
+    null,
+  );
+  const [confirmRemoveCoLead, setConfirmRemoveCoLead] =
+    useState<Profile | null>(null);
   const [roleEditorMember, setRoleEditorMember] = useState<Profile | null>(null);
   const [selectedRole, setSelectedRole] = useState<ClubRole>("member");
   const [selectedRoleDomain, setSelectedRoleDomain] = useState<DomainName>(
@@ -79,6 +84,7 @@ export default function MembersPage() {
     () => getAssignableRoles(viewerRole),
     [viewerRole],
   );
+  const isTeamLead = viewerRole === "lead" && !isCore;
 
   useEffect(() => {
     if (
@@ -190,6 +196,17 @@ export default function MembersPage() {
     [profiles, isCore, domainFilter],
   );
 
+  const currentCoLead = useMemo(
+    () =>
+      !isCore
+        ? profiles.find(
+            (profile) =>
+              profile.status === "active" && profile.role === "co_lead",
+          ) ?? null
+        : null,
+    [profiles, isCore],
+  );
+
   const totalMembersTabCount = coreMembers.length + memberList.length;
 
   async function handleApprove(member: Profile) {
@@ -256,6 +273,57 @@ export default function MembersPage() {
         ),
       );
       showToast("success", `Moved ${member.full_name} to ${nextDomain}.`);
+    } catch (err) {
+      showToast("error", getErrorText(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmMakeCoLead() {
+    if (!confirmMakeCoLead || !viewerDomain) return;
+    const target = confirmMakeCoLead;
+    setBusyId(target.id);
+    try {
+      const supabase = getSupabaseClient();
+      const { error: rpcError } = await supabase.rpc("assign_role", {
+        p_member: target.id,
+        p_role: "co_lead",
+        p_domain: viewerDomain,
+      });
+      if (rpcError) throw rpcError;
+
+      setConfirmMakeCoLead(null);
+      setReloadToken((prev) => prev + 1);
+      showToast(
+        "success",
+        `${target.full_name} is now Co-Lead of ${viewerDomain}.`,
+      );
+    } catch (err) {
+      showToast("error", getErrorText(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmRemoveCoLead() {
+    if (!confirmRemoveCoLead) return;
+    const target = confirmRemoveCoLead;
+    setBusyId(target.id);
+    try {
+      const supabase = getSupabaseClient();
+      const { error: rpcError } = await supabase.rpc("assign_role", {
+        p_member: target.id,
+        p_role: "member",
+      });
+      if (rpcError) throw rpcError;
+
+      setConfirmRemoveCoLead(null);
+      setReloadToken((prev) => prev + 1);
+      showToast(
+        "success",
+        `Removed ${target.full_name} as Co-Lead.`,
+      );
     } catch (err) {
       showToast("error", getErrorText(err));
     } finally {
@@ -370,6 +438,21 @@ export default function MembersPage() {
                     ? "Approve signups, manage roles, and organize teams."
                     : `Manage members in ${viewerDomain ?? "your team"}.`}
                 </p>
+                {!isCore && viewerDomain && (
+                  <p className="mt-1.5 text-xs text-stone-muted">
+                    Current Co-Lead:{" "}
+                    {currentCoLead ? (
+                      <span className="font-medium text-stone-text">
+                        {currentCoLead.full_name}{" "}
+                        <span className="font-mono text-gold">
+                          ({currentCoLead.member_code})
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-stone-text/80">None assigned</span>
+                    )}
+                  </p>
+                )}
               </div>
 
               {isCore && (
@@ -385,7 +468,7 @@ export default function MembersPage() {
                   >
                     <option value="all">All teams</option>
                     {DOMAINS.map((domain) => (
-                      <option key={domain} value={domain}>
+                      <option key={getDomainSlug(domain)} value={domain}>
                         {domain}
                       </option>
                     ))}
@@ -746,12 +829,47 @@ export default function MembersPage() {
                                       <option value="">Set team...</option>
                                     )}
                                     {DOMAINS.map((domain) => (
-                                      <option key={domain} value={domain}>
+                                      <option
+                                        key={getDomainSlug(domain)}
+                                        value={domain}
+                                      >
                                         {domain}
                                       </option>
                                     ))}
                                   </select>
                                 )}
+
+                                {isTeamLead &&
+                                  !isRemoved &&
+                                  !isSelf &&
+                                  member.role === "member" && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setConfirmMakeCoLead(member)
+                                      }
+                                      disabled={isBusy}
+                                      className="inline-flex min-h-9 items-center justify-center rounded-lg border border-primary-border bg-primary-soft px-3 text-xs font-semibold text-primary-text transition hover:opacity-90 disabled:opacity-50"
+                                    >
+                                      Make Co-Lead
+                                    </button>
+                                  )}
+
+                                {isTeamLead &&
+                                  !isRemoved &&
+                                  !isSelf &&
+                                  member.role === "co_lead" && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setConfirmRemoveCoLead(member)
+                                      }
+                                      disabled={isBusy}
+                                      className="inline-flex min-h-9 items-center justify-center rounded-lg border border-gold/50 bg-gold/10 px-3 text-xs font-medium text-gold transition hover:bg-gold/20 disabled:opacity-50"
+                                    >
+                                      Remove as Co-Lead
+                                    </button>
+                                  )}
 
                                 {canEditThisRole && (
                                   <button
@@ -844,6 +962,123 @@ export default function MembersPage() {
         </div>
       )}
 
+      {/* Make Co-Lead confirmation dialog (Lead only) */}
+      {confirmMakeCoLead && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="make-colead-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-primary-border bg-stone-surface p-6 shadow-2xl">
+            <h2
+              id="make-colead-dialog-title"
+              className="text-lg font-semibold text-stone-text"
+            >
+              Make Co-Lead?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-stone-muted">
+              {currentCoLead ? (
+                <>
+                  Appointing{" "}
+                  <span className="font-medium text-stone-text">
+                    {confirmMakeCoLead.full_name}
+                  </span>{" "}
+                  ({confirmMakeCoLead.member_code}) as Co-Lead will move the
+                  current Co-Lead,{" "}
+                  <span className="font-medium text-stone-text">
+                    {currentCoLead.full_name}
+                  </span>{" "}
+                  ({currentCoLead.member_code}), back to a regular member.
+                </>
+              ) : (
+                <>
+                  Appoint{" "}
+                  <span className="font-medium text-stone-text">
+                    {confirmMakeCoLead.full_name}
+                  </span>{" "}
+                  ({confirmMakeCoLead.member_code}) as Co-Lead for{" "}
+                  <span className="font-medium text-stone-text">
+                    {viewerDomain ?? "your team"}
+                  </span>
+                  ?
+                </>
+              )}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmMakeCoLead(null)}
+                disabled={busyId === confirmMakeCoLead.id}
+                className="min-h-10 rounded-xl border border-stone-border bg-stone-bg px-4 text-sm font-medium text-stone-text transition hover:border-stone-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmMakeCoLead}
+                disabled={busyId === confirmMakeCoLead.id}
+                className="min-h-10 rounded-xl bg-vermilion px-4 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover disabled:opacity-60"
+              >
+                {busyId === confirmMakeCoLead.id
+                  ? "Saving..."
+                  : "Confirm Co-Lead"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Remove as Co-Lead confirmation dialog (Lead only) */}
+      {confirmRemoveCoLead && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-colead-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-gold/50 bg-stone-surface p-6 shadow-2xl">
+            <h2
+              id="remove-colead-dialog-title"
+              className="text-lg font-semibold text-stone-text"
+            >
+              Remove as Co-Lead?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-stone-muted">
+              This will move{" "}
+              <span className="font-medium text-stone-text">
+                {confirmRemoveCoLead.full_name}
+              </span>{" "}
+              ({confirmRemoveCoLead.member_code}) back to a regular member in{" "}
+              <span className="font-medium text-stone-text">
+                {viewerDomain ?? "your team"}
+              </span>
+              .
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveCoLead(null)}
+                disabled={busyId === confirmRemoveCoLead.id}
+                className="min-h-10 rounded-xl border border-stone-border bg-stone-bg px-4 text-sm font-medium text-stone-text transition hover:border-stone-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRemoveCoLead}
+                disabled={busyId === confirmRemoveCoLead.id}
+                className="min-h-10 rounded-xl bg-vermilion px-4 text-sm font-semibold text-stone-text transition hover:bg-vermilion-hover disabled:opacity-60"
+              >
+                {busyId === confirmRemoveCoLead.id
+                  ? "Removing..."
+                  : "Confirm remove"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Assign role dialog (Core only) */}
       {roleEditorMember && (
         <div
@@ -904,7 +1139,7 @@ export default function MembersPage() {
                     className="min-h-11 w-full rounded-lg border border-stone-border bg-stone-bg px-3 text-sm text-stone-text focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                   >
                     {DOMAINS.map((domain) => (
-                      <option key={domain} value={domain}>
+                      <option key={getDomainSlug(domain)} value={domain}>
                         {domain}
                       </option>
                     ))}

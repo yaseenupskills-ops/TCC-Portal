@@ -13,7 +13,7 @@ import {
   isSessionUpcoming,
   toSessionDatetimeLocal,
 } from "@/lib/attendance";
-import { DOMAINS, formatDomainLabel } from "@/lib/domains";
+import { DOMAINS, formatDomainLabel, getDomainSlug } from "@/lib/domains";
 import { getSupabaseClient, type SessionItem } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
 
@@ -362,7 +362,7 @@ export default function SessionsPage() {
                   >
                     <option value="">Club-wide</option>
                     {DOMAINS.map((domain) => (
-                      <option key={domain} value={domain}>
+                      <option key={getDomainSlug(domain)} value={domain}>
                         {domain}
                       </option>
                     ))}
