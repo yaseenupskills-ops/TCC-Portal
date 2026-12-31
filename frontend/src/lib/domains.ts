@@ -1,7 +1,7 @@
 export const DOMAINS = [
   "Design Team",
   "R&D Team",
-  "OLPR Team",
+  "O&PR Team",
   "Marketing Team",
   "Media Team",
   "Content Team",
@@ -10,10 +10,27 @@ export const DOMAINS = [
 
 export type DomainName = (typeof DOMAINS)[number];
 
+/** URL- and key-safe slugs so "&" never enters routes, queries, or React keys. */
+export const DOMAIN_SLUGS: Record<DomainName, string> = {
+  "Design Team": "design",
+  "R&D Team": "r-and-d",
+  "O&PR Team": "o-and-pr",
+  "Marketing Team": "marketing",
+  "Media Team": "media",
+  "Content Team": "content",
+  "Technical Team": "technical",
+};
+
+const SLUG_TO_DOMAIN: Record<string, DomainName> = Object.fromEntries(
+  (Object.entries(DOMAIN_SLUGS) as [DomainName, string][]).map(
+    ([name, slug]) => [slug, name],
+  ),
+);
+
 export const DOMAIN_ACCENTS: Record<DomainName, string> = {
   "Design Team": "var(--domain-design)",
   "R&D Team": "var(--domain-rnd)",
-  "OLPR Team": "var(--domain-olpr)",
+  "O&PR Team": "var(--domain-oandpr)",
   "Marketing Team": "var(--domain-marketing)",
   "Media Team": "var(--domain-media)",
   "Content Team": "var(--domain-content)",
@@ -23,7 +40,7 @@ export const DOMAIN_ACCENTS: Record<DomainName, string> = {
 export const DOMAIN_SOFT_ACCENTS: Record<DomainName, string> = {
   "Design Team": "var(--domain-design-soft)",
   "R&D Team": "var(--domain-rnd-soft)",
-  "OLPR Team": "var(--domain-olpr-soft)",
+  "O&PR Team": "var(--domain-oandpr-soft)",
   "Marketing Team": "var(--domain-marketing-soft)",
   "Media Team": "var(--domain-media-soft)",
   "Content Team": "var(--domain-content-soft)",
@@ -33,7 +50,7 @@ export const DOMAIN_SOFT_ACCENTS: Record<DomainName, string> = {
 export const DOMAIN_INK_ACCENTS: Record<DomainName, string> = {
   "Design Team": "var(--domain-design-ink)",
   "R&D Team": "var(--domain-rnd-ink)",
-  "OLPR Team": "var(--domain-olpr-ink)",
+  "O&PR Team": "var(--domain-oandpr-ink)",
   "Marketing Team": "var(--domain-marketing-ink)",
   "Media Team": "var(--domain-media-ink)",
   "Content Team": "var(--domain-content-ink)",
@@ -56,6 +73,25 @@ export function isValidDomain(
 ): value is DomainName {
   if (!value) return false;
   return (DOMAINS as readonly string[]).includes(value);
+}
+
+/** Returns a URL- and key-safe slug (e.g. "o-and-pr") for any domain name. */
+export function getDomainSlug(domain: string | null | undefined): string {
+  if (!domain) return "club-wide";
+  if (isValidDomain(domain)) return DOMAIN_SLUGS[domain];
+  return domain
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Maps a domain slug (e.g. "o-and-pr") back to the exact stored domain name. */
+export function getDomainFromSlug(
+  slug: string | null | undefined,
+): DomainName | null {
+  if (!slug) return null;
+  return SLUG_TO_DOMAIN[slug.trim().toLowerCase()] ?? null;
 }
 
 export function formatDomainLabel(

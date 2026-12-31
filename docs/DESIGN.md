@@ -36,7 +36,7 @@ Bold, colourful, friendly student/community portal with flat vivid colour blocks
 |---|---|---|
 | Design Team | Pink `#FF5C8A` | `--domain-design-soft` / `--domain-design-ink` |
 | R&D Team | Violet `#7C5CFF` | `--domain-rnd-soft` / `--domain-rnd-ink` |
-| OLPR Team | Orange `#FF9F1C` | `--domain-olpr-soft` / `--domain-olpr-ink` |
+| O&PR Team | Orange `#FF9F1C` | `--domain-oandpr-soft` / `--domain-oandpr-ink` |
 | Marketing Team | Cyan `#14B8D4` | `--domain-marketing-soft` / `--domain-marketing-ink` |
 | Media Team | Vermilion `#FF5A36` | `--domain-media-soft` / `--domain-media-ink` |
 | Content Team | Mint `#2DD4A7` | `--domain-content-soft` / `--domain-content-ink` |

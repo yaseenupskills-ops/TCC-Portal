@@ -12,17 +12,19 @@ A club management portal for the Tamil Computing Club (TCC):
 
 Roles: see **Roles and domains** below. The solo developer (Yaseen) is the only person reviewing and merging.
 
-## Roles and domains (migration 005)
+## Roles and domains (migrations 005 & 008)
 - **Roles (`profiles.role`):**
   - Core team: `president`, `vice_president`, `secretary`, `treasurer` (can manage all domains and view `/audit`).
   - Domain managers: `lead`, `co_lead` (can manage only their own domain; `co_lead` cannot remove members).
   - Regular member: `member`.
   - Only the `president` can assign `vice_president`, `secretary`, or `treasurer`. Other Core members can assign `lead`, `co_lead`, and `member`.
+  - A team `lead` may appoint or release the `co_lead` of their own team via `assign_role` (`p_role: 'co_lead'` with their own domain, or `p_role: 'member'`). Co-Leads and regular members cannot do this.
 - **Approval status (`profiles.status`):** `pending`, `active`, `removed`.
   - `pending` users see "Waiting for approval" and are blocked from the app.
   - `removed` users see "Your access has been removed. Contact the club core team." and are blocked from the app.
 - **Canonical domains (`profiles.domain`, `sessions.domain`, `tasks.domain`):**
-  - Exactly one of: `"Design Team"`, `"R&D Team"`, `"OLPR Team"`, `"Marketing Team"`, `"Media Team"`, `"Content Team"`, `"Technical Team"`.
+  - Exactly one of: `"Design Team"`, `"R&D Team"`, `"O&PR Team"`, `"Marketing Team"`, `"Media Team"`, `"Content Team"`, `"Technical Team"`.
+  - Never put raw domain names in URLs, query strings, or React keys (because `&` breaks URLs); use `getDomainSlug()` / `getDomainFromSlug()` from `frontend/src/lib/domains.ts` (e.g. `"o-and-pr"` → `"O&PR Team"`).
   - `sessions.domain` and `tasks.domain` may be `null` for **Club-wide** items (Core only).
 - **Member & audit RPCs:** `approve_member(p_member)`, `remove_member(p_member)`, `set_member_domain(p_member, p_domain)`, `assign_role(p_member, p_role, p_domain)`, `adjust_stars(p_member_id, p_delta)`, and `mark_attendance(p_session_id, p_member_code)` (now also returns `'wrong_domain'`).
 - **Audit table:** `audit_log` (Core read-only, latest 100 actions at `/audit`).

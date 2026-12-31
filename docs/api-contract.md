@@ -35,7 +35,8 @@ from RLS). Secret key (`sb_secret_...`) is never used in frontend code.
   - New signups start as `'pending'` until approved via `approve_member`.
   - `'pending'` and `'removed'` users are blocked from using the portal.
 - `profiles.domain`: one of exactly:
-  `'Design Team'`, `'R&D Team'`, `'OLPR Team'`, `'Marketing Team'`, `'Media Team'`, `'Content Team'`, `'Technical Team'`.
+  `'Design Team'`, `'R&D Team'`, `'O&PR Team'`, `'Marketing Team'`, `'Media Team'`, `'Content Team'`, `'Technical Team'`.
+  - Never place raw domain names in URL paths or query strings (use slugs such as `'o-and-pr'` and map back to the stored name).
 
 ### Sign up
 ```js
@@ -363,7 +364,7 @@ const { error } = await supabase.rpc('set_member_domain', {
 })
 ```
 
-### Assign a role (Core only)
+### Assign a role (Core, or team Lead for their own Co-Lead)
 ```js
 const { error } = await supabase.rpc('assign_role', {
   p_member: memberUuid,
@@ -373,6 +374,7 @@ const { error } = await supabase.rpc('assign_role', {
 ```
 - Any Core member can assign `lead`, `co_lead`, or `member`.
 - Only `president` can assign `vice_president`, `secretary`, or `treasurer`.
+- A team `lead` (migration 008) may appoint a `co_lead` in their own team (`{ p_member, p_role: 'co_lead', p_domain: leadDomain }`) — replacing any existing Co-Lead back to `'member'` — or release their team's current `co_lead` (`{ p_member, p_role: 'member' }`). Co-Leads and regular members cannot call this.
 
 ### Read audit log (Core only)
 ```js

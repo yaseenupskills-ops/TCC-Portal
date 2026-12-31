@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AccessDeniedCard } from "@/components/AccessDeniedCard";
 import { AppShell } from "@/components/AppShell";
 import { unwrapProfileEmbed } from "@/lib/attendance";
-import { DOMAINS, formatDomainLabel, type DomainName } from "@/lib/domains";
+import { DOMAINS, formatDomainLabel, getDomainSlug, type DomainName } from "@/lib/domains";
 import {
   getSupabaseClient,
   type TaskAssignmentRow,
@@ -422,7 +422,7 @@ function ManageTaskDetailContent() {
                           >
                             <option value="">Club-wide</option>
                             {DOMAINS.map((domain) => (
-                              <option key={domain} value={domain}>
+                              <option key={getDomainSlug(domain)} value={domain}>
                                 {domain}
                               </option>
                             ))}

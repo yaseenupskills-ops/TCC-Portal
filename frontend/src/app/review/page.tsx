@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
 import { TeamBadge } from "@/components/TeamBadge";
 import { Toast, type ToastMessage } from "@/components/Toast";
-import { DOMAINS } from "@/lib/domains";
+import { DOMAINS, getDomainSlug } from "@/lib/domains";
 import { isCore as checkIsCore, type ClubRole } from "@/lib/roles";
 import { getSupabaseClient, type UploadItem } from "@/lib/supabase";
 import { getSafeHttpUrl } from "@/lib/tasks";
@@ -378,7 +378,7 @@ export default function ReviewUploadsPage() {
                   >
                     <option value="all">All teams</option>
                     {DOMAINS.map((domain) => (
-                      <option key={domain} value={domain}>
+                      <option key={getDomainSlug(domain)} value={domain}>
                         {domain}
                       </option>
                     ))}

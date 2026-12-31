@@ -16,7 +16,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { formatAuthError } from "@/lib/auth-errors";
-import { DOMAIN_OPTIONS, type DomainValue } from "@/lib/domains";
+import { DOMAIN_OPTIONS, getDomainSlug, type DomainValue } from "@/lib/domains";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 interface FieldErrors {
@@ -268,7 +268,10 @@ export default function SignupPage() {
                     disabled={submitting || !configured}
                   >
                     {DOMAIN_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
+                      <option
+                        key={getDomainSlug(option.value)}
+                        value={option.value}
+                      >
                         {option.label}
                       </option>
                     ))}

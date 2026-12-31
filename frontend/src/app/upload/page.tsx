@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { StarIcon } from "@/components/StarIcon";
 import { CountUp } from "@/components/ui/count-up";
-import { DOMAIN_OPTIONS, type DomainValue } from "@/lib/domains";
+import { DOMAIN_OPTIONS, getDomainSlug, type DomainValue } from "@/lib/domains";
 import {
   getSupabaseClient,
   type UploadItem,
@@ -464,7 +464,10 @@ export default function UploadPage() {
                 className="w-full min-h-11 rounded-lg border border-stone-border bg-stone-bg px-3.5 text-sm text-stone-text transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {DOMAIN_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
+                  <option
+                    key={getDomainSlug(option.value)}
+                    value={option.value}
+                  >
                     {option.label}
                   </option>
                 ))}
