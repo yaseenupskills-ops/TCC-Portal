@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { BrandMark } from "@/components/BrandHeader";
-import { CommunityHeroIllustration } from "@/components/ui/illustrations";
+import { BrandLogo } from "@/components/BrandLogo";
 import { cn } from "@/lib/utils";
 
 interface AuthSplitLayoutProps {
@@ -24,8 +23,6 @@ export function AuthSplitLayout({
   illustration,
   className,
 }: AuthSplitLayoutProps) {
-  const isLightPanel = panelColor === "gold";
-
   return (
     <div
       className={cn(
@@ -40,31 +37,21 @@ export function AuthSplitLayout({
           panelStyles[panelColor],
         )}
       >
-        <div className="flex items-center gap-3">
-          <div
-            className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-[14px] border-2 font-heading text-sm font-extrabold",
-              isLightPanel
-                ? "border-[#1B1530]/20 bg-[#1B1530] text-gold"
-                : "border-white/30 bg-white/15 text-white",
-            )}
-            aria-hidden="true"
-          >
-            TC
-          </div>
-          <div>
-            <p className="font-heading text-sm font-extrabold tracking-tight">
-              TCC Portal
-            </p>
-            <p lang="ta" className="font-tamil text-xs opacity-90">
-              தமிழ் கணினி மன்றம்
-            </p>
-          </div>
+        <div>
+          <p className="font-heading text-sm font-extrabold tracking-tight">
+            TCC Portal
+          </p>
+          <p lang="ta" className="font-tamil text-xs opacity-90">
+            தமிழ் கணினி மன்றம்
+          </p>
         </div>
 
         <div className="my-auto flex flex-col items-start gap-6 py-8">
-          <div className="w-full max-w-[300px]">
-            {illustration ?? <CommunityHeroIllustration />}
+          <div className="flex flex-wrap items-center gap-6">
+            <BrandLogo size={180} variant="light" priority />
+            {illustration && (
+              <div className="w-44 shrink-0">{illustration}</div>
+            )}
           </div>
           <div className="max-w-md space-y-2.5">
             <p lang="ta" className="font-tamil text-2xl font-bold leading-snug">
@@ -90,7 +77,7 @@ export function AuthSplitLayout({
       <main className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md animate-page-in space-y-6">
           <div className="flex items-center justify-center gap-3 lg:hidden">
-            <BrandMark size="sm" />
+            <BrandLogo size={44} variant="auto" priority />
             <div>
               <p className="font-heading text-base font-extrabold tracking-tight text-text-primary">
                 TCC Portal

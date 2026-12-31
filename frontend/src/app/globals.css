@@ -434,6 +434,23 @@ h4 {
   animation: shimmer 1.4s ease-in-out infinite;
 }
 
+/* Theme-aware club logo switching (no flash, no hydration mismatch) */
+.tcc-logo-light {
+  display: block;
+}
+
+.tcc-logo-dark {
+  display: none;
+}
+
+[data-theme="dark"] .tcc-logo-light {
+  display: none;
+}
+
+[data-theme="dark"] .tcc-logo-dark {
+  display: block;
+}
+
 /* Native select readability across themes */
 select option {
   background-color: var(--surface-1);

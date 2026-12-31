@@ -59,5 +59,16 @@ Bold, colourful, friendly student/community portal with flat vivid colour blocks
 - **Leaderboard podium:** top 3 spotlight above the ranked list.
 - **Attendance streak:** consecutive eligible started sessions attended, displayed on Home.
 
+## Club Logo Usage Rules
+Assets live in `frontend/public/brand/` (`tcc-logo-light.webp` and `tcc-logo-dark.webp`, both `512×512` transparent circles), with app icons at `frontend/src/app/icon.png` and `apple-icon.png`.
+
+- **Component:** always use `BrandLogo` (`frontend/src/components/BrandLogo.tsx`) which renders both theme variants via `next/image` and switches them purely with CSS (`[data-theme="dark"]` via `.tcc-logo-light` / `.tcc-logo-dark`) — never with JavaScript, so there is no flash or hydration mismatch.
+- **Minimum size:** **32px** (`BrandLogo` enforces `Math.max(size, 32)`).
+- **Shape & aspect ratio:** always keep it circular (`rounded-full aspect-square object-cover`). **Never stretch**, crop off-center, or distort it.
+- **Clear space & legibility:** **never place text, badges, or icons over the logo**.
+- **Coloured panels:** use `variant="light"` on coloured brand panels (Auth split layout, Home hero, Member ID card header band) so its white disc stands out cleanly in both light and dark themes.
+- **Alt text:** `"Tamil Computing Club (தமிழ் கணினி மன்றம்) logo"`.
+- **Priority loading:** pass `priority` only on above-the-fold auth pages (`AuthSplitLayout`).
+
 ## Flat SVG illustrations (`src/components/ui/illustrations.tsx`)
 Original geometric shapes in brand colours: `no-uploads`, `no-tasks`, `no-sessions`, `pending-approval`, `empty-leaderboard`.
