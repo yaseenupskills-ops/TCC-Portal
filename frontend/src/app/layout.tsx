@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Hind_Madurai, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
@@ -24,9 +24,16 @@ const hindMadurai = Hind_Madurai({
 });
 
 export const metadata: Metadata = {
-  title: "TCC Portal",
+  title: "TCC Portal | தமிழ் கணினி மன்றம்",
   description:
-    "Tamil Computing Club (TCC) member portal — projects, certificates, QR attendance, and weekly tasks.",
+    "Official Tamil Computing Club portal for projects, certificates, QR attendance, and weekly team tasks.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FBF7F0" },
+    { media: "(prefers-color-scheme: dark)", color: "#14112B" },
+  ],
 };
 
 /**

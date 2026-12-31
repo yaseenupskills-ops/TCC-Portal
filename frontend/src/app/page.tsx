@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   Badge,
   Button,
@@ -358,14 +359,17 @@ export default function HomeDashboardPage() {
           >
             <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div className="space-y-2.5 max-w-xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <TierBadge stars={data.stars} />
-                  {data.streak > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border-2 border-white/30 bg-white/15 px-2.5 py-0.5 font-heading text-xs font-bold text-white tabular-nums">
-                      <Flame className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                      {data.streak} session streak
-                    </span>
-                  )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <BrandLogo size={52} variant="light" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TierBadge stars={data.stars} />
+                    {data.streak > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border-2 border-white/30 bg-white/15 px-2.5 py-0.5 font-heading text-xs font-bold text-white tabular-nums">
+                        <Flame className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                        {data.streak} session streak
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h1

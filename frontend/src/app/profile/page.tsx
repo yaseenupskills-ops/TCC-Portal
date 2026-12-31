@@ -6,11 +6,13 @@ import {
   CalendarCheck,
   Check,
   Copy,
+  Download,
   FolderOpen,
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { BrandLogo } from "@/components/BrandLogo";
 import { MemberQrCard } from "@/components/MemberQrCard";
 import {
   Avatar,
@@ -28,7 +30,8 @@ import {
 import { formatAuthError } from "@/lib/auth-errors";
 import { getDomainAccent, getDomainOnSolidInk } from "@/lib/domains";
 import { getStarTier } from "@/lib/gamification";
-import { isCore } from "@/lib/roles";
+import { downloadMemberIdCardPng } from "@/lib/id-card-png";
+import { formatRoleLabel, isCore } from "@/lib/roles";
 import { getSupabaseClient, type Profile } from "@/lib/supabase";
 import { useViewer } from "@/lib/use-auth-session";
 
@@ -81,6 +84,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
   const handleRetry = useCallback(() => {
@@ -178,6 +182,32 @@ export default function ProfilePage() {
     }
   }
 
+  async function handleDownloadIdCard() {
+    if (!profile) return;
+    setDownloadingCard(true);
+    try {
+      const core = isCore(profile.role);
+      const bandColor = getDomainAccent(profile.domain, core);
+      const bandInk = getDomainOnSolidInk(profile.domain, core);
+      const tier = getStarTier(profile.stars);
+      await downloadMemberIdCardPng({
+        memberCode: profile.member_code,
+        fullName: profile.full_name,
+        roleLabel: formatRoleLabel(profile.role),
+        teamLabel: core ? "Core Team" : profile.domain ?? "Unassigned",
+        tierLabel: tier.label,
+        stars: profile.stars,
+        bandColorCss: bandColor,
+        bandInk,
+      });
+      toast.success("Member ID card PNG downloaded!");
+    } catch {
+      toast.error("Could not export the ID card PNG. Please try again.");
+    } finally {
+      setDownloadingCard(false);
+    }
+  }
+
   const isLoading =
     configured &&
     (authLoading || (Boolean(userId) && viewerStatus === "active" && loading));
@@ -243,16 +273,19 @@ export default function ProfilePage() {
               {/* Colourful Member ID Card with bold domain colour band */}
               <Card elevation={2} className="overflow-hidden" aria-label="Member ID card">
                 <div
-                  className="flex items-center justify-between px-6 py-4"
+                  className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
                   style={{ backgroundColor: bandColor, color: bandInk }}
                 >
-                  <div>
-                    <p className="font-heading text-[11px] font-bold uppercase tracking-[0.16em] opacity-90">
-                      Tamil Computing Club
-                    </p>
-                    <p lang="ta" className="font-tamil text-sm font-bold">
-                      தமிழ் கணினி மன்றம்
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <BrandLogo size={56} variant="light" />
+                    <div className="min-w-0">
+                      <p className="font-heading text-[11px] font-bold uppercase tracking-[0.16em] opacity-90">
+                        Tamil Computing Club
+                      </p>
+                      <p lang="ta" className="font-tamil text-sm font-bold">
+                        தமிழ் கணினி மன்றம்
+                      </p>
+                    </div>
                   </div>
                   <span className="font-mono text-xs font-bold uppercase tracking-wider opacity-90">
                     Member Pass
@@ -317,24 +350,36 @@ export default function ProfilePage() {
                         {profile.member_code}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleCopyCode}
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-mint-ink" aria-hidden="true" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          Copy ID
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleCopyCode}
+                      >
+                        {copied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-mint-ink" aria-hidden="true" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            Copy ID
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={handleDownloadIdCard}
+                        loading={downloadingCard}
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        Download ID card PNG
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

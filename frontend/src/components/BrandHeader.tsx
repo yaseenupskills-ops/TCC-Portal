@@ -1,41 +1,45 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import { cn } from "@/lib/utils";
 
 interface BrandHeaderProps {
   compact?: boolean;
   collapsed?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
-export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const dims =
-    size === "sm"
-      ? "h-9 w-9 rounded-[12px] text-xs"
-      : size === "lg"
-        ? "h-12 w-12 rounded-[16px] text-base"
-        : "h-10 w-10 rounded-[14px] text-sm";
-
+export function BrandMark({
+  size = "md",
+  variant = "auto",
+  priority = false,
+  className,
+}: {
+  size?: "sm" | "md" | "lg";
+  variant?: "auto" | "light" | "dark";
+  priority?: boolean;
+  className?: string;
+}) {
+  const px = size === "sm" ? 36 : size === "lg" ? 48 : 40;
   return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "flex shrink-0 items-center justify-center border-2 border-primary-bottom bg-primary font-heading font-extrabold tracking-tight text-white shadow-[0_2px_0_var(--primary-bottom)]",
-        dims,
-      )}
-    >
-      TC
-    </div>
+    <BrandLogo
+      size={px}
+      variant={variant}
+      priority={priority}
+      className={className}
+    />
   );
 }
 
 export function BrandHeader({
   compact = false,
   collapsed = false,
+  priority = false,
   className,
 }: BrandHeaderProps) {
   if (collapsed) {
     return (
       <div className={cn("flex items-center justify-center", className)}>
-        <BrandMark size="sm" />
+        <BrandMark size="sm" priority={priority} />
       </div>
     );
   }
@@ -49,7 +53,7 @@ export function BrandHeader({
         className,
       )}
     >
-      <BrandMark size={compact ? "sm" : "md"} />
+      <BrandMark size={compact ? "sm" : "md"} priority={priority} />
       <div className={compact ? "min-w-0" : ""}>
         <p
           className={cn(
